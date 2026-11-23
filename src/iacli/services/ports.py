@@ -5,14 +5,16 @@ concrètes (infrastructure et adapters)."""
 
 from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Protocol
-
-from langchain_core.tools import BaseTool
+from typing import TYPE_CHECKING, Protocol
 
 from iacli.domain.commands import SlashCommand
 from iacli.domain.config import ConfigurationState, OllamaSettings
 from iacli.domain.events import DownloadProgress, InitializationEvent
 from iacli.domain.models import ModelInfo
+
+if TYPE_CHECKING:
+    # Seulement pour le typage : importer LangChain à l'exécution ralentirait `--help` et `init`.
+    from langchain_core.tools import BaseTool
 
 
 class ConfigurationGateway(Protocol):
@@ -169,7 +171,7 @@ class ToolsFactory(Protocol):
         confirm_file_write: Callable[[str, str], bool],
         confirm_shell_command: Callable[[str, Path], bool],
         on_action_timing: Callable[[str, float], None] | None = None,
-    ) -> Sequence[BaseTool]: ...
+    ) -> Sequence["BaseTool"]: ...
 
 
 class ConsolePresenter(ChatPresenter, ChatInput, Protocol):

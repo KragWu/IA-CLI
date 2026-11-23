@@ -2,6 +2,7 @@ import io
 import sys
 
 from iacli import cli
+from iacli.adapters import terminal_input, terminal_render
 from iacli.adapters.cli_chat import RESPONSE_MARGIN
 from iacli.domain.commands import COMMANDS
 from iacli.domain.status import PromptStatus
@@ -31,8 +32,8 @@ def test_presenter_uses_the_rich_prompt_in_an_interactive_terminal(
 
     monkeypatch.setattr(sys, "stdin", _Tty())
     monkeypatch.setattr(sys, "stdout", _Tty())
-    monkeypatch.setattr(cli, "create_prompt_input", fake_create_prompt_input)
-    monkeypatch.setattr(cli, "supports_ansi", lambda: True)
+    monkeypatch.setattr(terminal_input, "create_prompt_input", fake_create_prompt_input)
+    monkeypatch.setattr(terminal_render, "supports_ansi", lambda: True)
 
     presenter = cli.create_chat_presenter(tmp_path / "history")
 
@@ -48,8 +49,10 @@ def test_presenter_renders_markdown_only_in_an_interactive_terminal(
 ):
     plain = cli.create_chat_presenter(tmp_path / "history")
     monkeypatch.setattr(sys, "stdout", _Tty())
-    monkeypatch.setattr(cli, "supports_ansi", lambda: True)
-    monkeypatch.setattr(cli, "create_prompt_input", lambda *args, **kwargs: input)
+    monkeypatch.setattr(terminal_render, "supports_ansi", lambda: True)
+    monkeypatch.setattr(
+        terminal_input, "create_prompt_input", lambda *args, **kwargs: input
+    )
     monkeypatch.setattr(sys, "stdin", _Tty())
     rich = cli.create_chat_presenter(tmp_path / "history")
 
@@ -62,7 +65,7 @@ def test_presenter_stays_plain_on_a_terminal_without_ansi_support(
     monkeypatch, tmp_path
 ):
     monkeypatch.setattr(sys, "stdout", _Tty())
-    monkeypatch.setattr(cli, "supports_ansi", lambda: False)
+    monkeypatch.setattr(terminal_render, "supports_ansi", lambda: False)
 
     presenter = cli.create_chat_presenter(tmp_path / "history")
 
@@ -74,7 +77,7 @@ def test_the_markdown_renderer_leaves_room_for_the_response_prefix(
     monkeypatch, tmp_path
 ):
     monkeypatch.setattr(sys, "stdout", _Tty())
-    monkeypatch.setattr(cli, "supports_ansi", lambda: True)
+    monkeypatch.setattr(terminal_render, "supports_ansi", lambda: True)
 
     presenter = cli.create_chat_presenter(tmp_path / "history")
 
@@ -89,8 +92,8 @@ def test_the_plain_prompt_is_kept_when_the_terminal_has_no_ansi_support(
 
     monkeypatch.setattr(sys, "stdin", _Tty("ligne lue\n"))
     monkeypatch.setattr(sys, "stdout", _Tty())
-    monkeypatch.setattr(cli, "supports_ansi", lambda: False)
-    monkeypatch.setattr(cli, "create_prompt_input", refuse)
+    monkeypatch.setattr(terminal_render, "supports_ansi", lambda: False)
+    monkeypatch.setattr(terminal_input, "create_prompt_input", refuse)
 
     presenter = cli.create_chat_presenter(tmp_path / "history")
 
@@ -105,8 +108,8 @@ def test_the_plain_prompt_is_used_when_the_rich_prompt_cannot_start(
 
     monkeypatch.setattr(sys, "stdin", _Tty("ligne lue" + chr(10)))
     monkeypatch.setattr(sys, "stdout", _Tty())
-    monkeypatch.setattr(cli, "supports_ansi", lambda: True)
-    monkeypatch.setattr(cli, "create_prompt_input", failing)
+    monkeypatch.setattr(terminal_render, "supports_ansi", lambda: True)
+    monkeypatch.setattr(terminal_input, "create_prompt_input", failing)
 
     presenter = cli.create_chat_presenter(tmp_path / "history")
 
