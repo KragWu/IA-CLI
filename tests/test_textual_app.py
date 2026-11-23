@@ -608,6 +608,20 @@ def test_an_error_raised_by_a_ui_callback_is_not_mistaken_for_a_closed_app(tmp_p
     _run(scenario)
 
 
+def test_a_late_spinner_tick_after_the_app_is_closed_does_not_raise(tmp_path):
+    """Course observée : le minuteur du spinner (0,1 s) peut se déclencher pendant l'arrêt, quand
+    les widgets sont déjà retirés ; il ne doit pas lever `NoMatches`."""
+
+    async def scenario():
+        app = _app(tmp_path)
+        async with app.run_test() as pilot:
+            app.start_progress()
+            await pilot.pause()
+        app._advance_spinner()  # tick tardif, application fermée
+
+    _run(scenario)
+
+
 def test_square_brackets_in_the_texts_are_displayed_literally_not_as_markup(tmp_path):
     async def scenario():
         app = _app(tmp_path)
