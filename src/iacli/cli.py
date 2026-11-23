@@ -55,10 +55,7 @@ def handle_chat(args: argparse.Namespace) -> None:
     si le modèle n'est pas installé ou s'il ne gère pas les outils. Un `num_ctx`
     supérieur au contexte maximal du modèle est plafonné avec un avertissement.
     """
-    from langchain_ollama import ChatOllama
-
-    from iacli.infrastructure.workspace_tools import create_workspace_tools
-    from iacli.services.chat import run_chat
+    CliPresenter().report_progress("Chargement des bibliothèques du chat…")
 
     use_tui = getattr(args, "tui", False)
     if use_tui and not (sys.stdin.isatty() and sys.stdout.isatty()):
@@ -104,6 +101,14 @@ def handle_chat(args: argparse.Namespace) -> None:
             f"{instructions_path} n'est pas encodé en UTF-8. "
             "Enregistrez-le en UTF-8 puis relancez iacli."
         ) from error
+    # Imports tardifs : ils coûtent plusieurs secondes (voir `docs/revues/`), d'où le message
+    # de chargement affiché avant. Ils ne sont pas préchargés en arrière-plan : mesuré, le gain
+    # (~0,3 s) ne justifiait ni les threads ni le risque de verrous d'import.
+    from langchain_ollama import ChatOllama
+
+    from iacli.infrastructure.workspace_tools import create_workspace_tools
+    from iacli.services.chat import run_chat
+
     model = ChatOllama(
         model=model_name,
         base_url=configuration.ollama.base_url,

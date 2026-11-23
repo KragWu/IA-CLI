@@ -465,3 +465,11 @@ def test_cli_presenter_reports_warning_on_error_output():
     CliPresenter(error_output_fn=errors.append).report_warning("valeur ajustée")
 
     assert errors == ["[iacli] Avertissement : valeur ajustée"]
+
+
+def test_cli_presenter_reports_progress_on_error_output():
+    errors = []
+
+    CliPresenter(error_output_fn=errors.append).report_progress("Chargement…")
+
+    assert errors == ["[iacli] Chargement…"]
