@@ -16,7 +16,7 @@ L'ordre suit celui dans lequel les questions se posent quand on construit une CL
 2. **Le cœur de l'agent** : [0003 graphe LangGraph](adr/0003-graphe-agent-langgraph-borne.md), puis [0004 appels d'outils dans le texte](adr/0004-appels-d-outils-json-dans-le-texte.md).
 3. **Agir sur le disque sans danger** : [0005 confinement et confirmation](adr/0005-confinement-et-confirmation-des-outils.md), [0006 `edit_file` par bloc exact](adr/0006-edit-file-par-bloc-exact.md), [0007 fins de ligne](adr/0007-fins-de-ligne-configurables.md), [0008 neutralisation des caractères de contrôle](adr/0008-neutraliser-les-caracteres-de-controle.md).
 4. **L'interface** : [0014 console `rich` + `prompt_toolkit`](adr/0014-saisie-console-rich-et-prompt-toolkit.md), [0015 historique désactivé par défaut](adr/0015-historique-de-saisie-desactive-par-defaut.md), [0009 Textual en option](adr/0009-interface-textual-optionnelle.md), [0010 annulation d'un tour](adr/0010-annulation-cooperative-d-un-tour.md).
-5. **Les limites d'un modèle local** : [0013 fenêtre de contexte](adr/0013-fenetre-de-contexte-num-ctx.md), l'[analyse des modèles locaux](analyses/2026-11-23-modeles-locaux-et-outils.md), puis la proposition de [0017 benchmark](adr/0017-benchmark-de-modeles.md) et son [analyse](analyses/2026-11-23-benchmark-de-modeles.md).
+5. **Les limites d'un modèle local** : [0013 fenêtre de contexte](adr/0013-fenetre-de-contexte-num-ctx.md), l'[analyse des modèles locaux](analyses/2026-11-23-modeles-locaux-et-outils.md), puis les propositions de [0018 mode non interactif](adr/0018-mode-non-interactif.md) (prérequis du benchmark) et de [0017 benchmark](adr/0017-benchmark-de-modeles.md) avec son [analyse](analyses/2026-11-23-benchmark-de-modeles.md).
 6. **Outillage et livraison** : [0011 qualité locale et CI manuelle](adr/0011-qualite-locale-et-ci-manuelle.md), [0012 vérification sous Linux via WSL](adr/0012-verification-linux-via-wsl.md).
 
 Un exemple de diagnostic pas à pas : l'[analyse du test Textual instable](analyses/2026-11-23-test-textual-instable.md).
@@ -27,5 +27,5 @@ Puis, pour le recul : la [méthode de travail](analyses/2026-11-23-methode-de-tr
 
 - Les ADR suivent un format MADR court et sont numérotés ; un ADR accepté n'est pas réécrit, il est remplacé par un nouvel ADR qui le référence.
 - Chaque ADR cite ses sources (ticket, PR, code, sessions de travail). Quand une raison est déduite du code et non d'une trace écrite, elle est marquée **« à confirmer »**.
-- Les ADR de 0001 à 0016 (le 0017 est une proposition) ont été **écrits après coup**, le 23 novembre 2026, à partir du dépôt, du tableau et de l'historique des sessions. À partir de maintenant, l'idéal est d'écrire l'ADR le jour de la décision.
+- Les ADR de 0001 à 0016 (les 0017 et 0018 sont des propositions) ont été **écrits après coup**, le 23 novembre 2026, à partir du dépôt, du tableau et de l'historique des sessions. À partir de maintenant, l'idéal est d'écrire l'ADR le jour de la décision.
 - Gabarit : [`adr/0000-gabarit.md`](adr/0000-gabarit.md).

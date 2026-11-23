@@ -40,5 +40,5 @@ Principes :
 ## Conditions pour passer à « accepté »
 
 1. Valider la liste de scénarios et de métriques de l'[analyse](../analyses/2026-11-23-benchmark-de-modeles.md).
-2. Réaliser le ticket #2 (ou décider que le benchmark en est le premier utilisateur).
+2. Réaliser le ticket #2, décrit par l'ADR [0018](0018-mode-non-interactif.md) (ou décider que le benchmark pilote `ChatSession` directement).
 3. Prototyper un seul scénario de bout en bout avec un faux modèle, en TDD.
