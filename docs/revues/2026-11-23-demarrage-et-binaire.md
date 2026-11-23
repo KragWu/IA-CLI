@@ -28,7 +28,7 @@ Réponse aux deux vérifications recommandées par l'ADR [0016](../adr/0016-choi
 | `--help` | 5,2 à 5,7 s | **0,73 à 0,83 s** |
 | `init --help` | non mesuré | 0,74 à 0,82 s |
 
-Ces « après » ont été mesurés sur le code source avec `PYTHONPATH=src`, pas sur la commande `iacli` installée, qui n'a pas été réinstallée. Le démarrage de `chat` reste à environ 5 s : le coût est déplacé, pas supprimé. Il peut être réduit à son tour (différer `langsmith`, réduire `workspace_tools`).
+Ces « après » ont été mesurés sur le code source avec `PYTHONPATH=src`, pas sur la commande `iacli` installée, qui n'a pas été réinstallée. Le coût n'est pas supprimé, il est déplacé vers `chat` : les imports de `iacli chat` (`langchain_ollama`, `workspace_tools`, `services.chat`, `prompt_toolkit`, `rich`) prennent **7,7 à 8,4 s** sur 4 mesures, plus que l'ancien `--help` car `langchain_ollama` n'était pas inclus dans celui-ci. C'est la prochaine cible (différer `langsmith`, alléger `workspace_tools`, afficher un message d'attente).
 
 ## 2. Binaire autonome (PyInstaller, mode dossier)
 
