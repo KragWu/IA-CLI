@@ -19,6 +19,8 @@ L'ordre suit celui dans lequel les questions se posent quand on construit une CL
 5. **Les limites d'un modèle local** : [0013 fenêtre de contexte](adr/0013-fenetre-de-contexte-num-ctx.md), l'[analyse des modèles locaux](analyses/2026-11-23-modeles-locaux-et-outils.md), puis la proposition de [0017 benchmark](adr/0017-benchmark-de-modeles.md) et son [analyse](analyses/2026-11-23-benchmark-de-modeles.md).
 6. **Outillage et livraison** : [0011 qualité locale et CI manuelle](adr/0011-qualite-locale-et-ci-manuelle.md), [0012 vérification sous Linux via WSL](adr/0012-verification-linux-via-wsl.md).
 
+Un exemple de diagnostic pas à pas : l'[analyse du test Textual instable](analyses/2026-11-23-test-textual-instable.md).
+
 Puis, pour le recul : la [méthode de travail](analyses/2026-11-23-methode-de-travail.md) (la boucle revue → plan → TDD → commit), l'[état du tableau de suivi](analyses/2026-11-23-etat-du-tableau-github.md) et la [revue statique](revues/2026-11-23-revue-statique.md).
 
 ## Conventions
