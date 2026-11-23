@@ -1,0 +1,29 @@
+# Documentation pédagogique d'IA-CLI
+
+Ce dossier raconte **comment et pourquoi** `iacli` est construit, en plus du *quoi* décrit par le [README](../README.md) et par [CLAUDE.md](../CLAUDE.md).
+
+| Dossier | Contenu |
+|---|---|
+| [`adr/`](adr/) | Décisions d'architecture (ADR) : contexte, décision, alternatives, conséquences |
+| [`analyses/`](analyses/) | Analyses : état du tableau de suivi, écarts, priorités |
+| [`revues/`](revues/) | Revues statiques datées du code |
+
+## Parcours de lecture conseillé
+
+L'ordre suit celui dans lequel les questions se posent quand on construit une CLI d'agent local.
+
+1. **Fondations** : [0016 langage Python et conditions d'une migration](adr/0016-choix-du-langage-python.md), [0001 TDD](adr/0001-developper-en-tdd.md) puis [0002 architecture hexagonale](adr/0002-architecture-hexagonale-et-import-linter.md).
+2. **Le cœur de l'agent** : [0003 graphe LangGraph](adr/0003-graphe-agent-langgraph-borne.md), puis [0004 appels d'outils dans le texte](adr/0004-appels-d-outils-json-dans-le-texte.md).
+3. **Agir sur le disque sans danger** : [0005 confinement et confirmation](adr/0005-confinement-et-confirmation-des-outils.md), [0006 `edit_file` par bloc exact](adr/0006-edit-file-par-bloc-exact.md), [0007 fins de ligne](adr/0007-fins-de-ligne-configurables.md), [0008 neutralisation des caractères de contrôle](adr/0008-neutraliser-les-caracteres-de-controle.md).
+4. **L'interface** : [0014 console `rich` + `prompt_toolkit`](adr/0014-saisie-console-rich-et-prompt-toolkit.md), [0015 historique désactivé par défaut](adr/0015-historique-de-saisie-desactive-par-defaut.md), [0009 Textual en option](adr/0009-interface-textual-optionnelle.md), [0010 annulation d'un tour](adr/0010-annulation-cooperative-d-un-tour.md).
+5. **Les limites d'un modèle local** : [0013 fenêtre de contexte](adr/0013-fenetre-de-contexte-num-ctx.md) et l'[analyse des modèles locaux](analyses/2026-11-23-modeles-locaux-et-outils.md).
+6. **Outillage et livraison** : [0011 qualité locale et CI manuelle](adr/0011-qualite-locale-et-ci-manuelle.md), [0012 vérification sous Linux via WSL](adr/0012-verification-linux-via-wsl.md).
+
+Puis, pour le recul : la [méthode de travail](analyses/2026-11-23-methode-de-travail.md) (la boucle revue → plan → TDD → commit), l'[état du tableau de suivi](analyses/2026-11-23-etat-du-tableau-github.md) et la [revue statique](revues/2026-11-23-revue-statique.md).
+
+## Conventions
+
+- Les ADR suivent un format MADR court et sont numérotés ; un ADR accepté n'est pas réécrit, il est remplacé par un nouvel ADR qui le référence.
+- Chaque ADR cite ses sources (ticket, PR, code, sessions de travail). Quand une raison est déduite du code et non d'une trace écrite, elle est marquée **« à confirmer »**.
+- Les ADR de 0001 à 0016 ont été **écrits après coup**, le 23 novembre 2026, à partir du dépôt, du tableau et de l'historique des sessions. À partir de maintenant, l'idéal est d'écrire l'ADR le jour de la décision.
+- Gabarit : [`adr/0000-gabarit.md`](adr/0000-gabarit.md).

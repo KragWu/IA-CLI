@@ -61,8 +61,12 @@ Points à connaître :
 
 - `git archive HEAD` ne copie que ce qui est **commité** : commiter (ou stasher) avant de tester. Cela évite aussi de polluer l'arbre Windows (`__pycache__`, `.mypy_cache`) et les problèmes de fins de ligne CRLF.
 - Ne jamais écrire `PATH=...:$PATH` dans une commande `wsl -- sh -c '...'` lancée depuis Git Bash : `$PATH` est développé côté Windows (avec des parenthèses qui cassent le shell). D'où le script passé en entrée standard avec un heredoc entre quotes (`<<'EOF'`).
-- Résultat attendu : tout passe, avec 1 test ignoré (`tests/test_workspace_tools.py`, page de code OEM propre à Windows) et une couverture d'environ 84 %.
+- Résultat attendu : tout passe, avec 1 test ignoré (`tests/test_workspace_tools.py`, page de code OEM propre à Windows) et une couverture d'environ 90 % (91,6 % mesuré sous Windows, 89,7 % sous WSL).
 - `scripts/check.sh` lance mypy avec `--platform linux` puis `--platform win32` : les `# type: ignore[attr-defined]` dans `workspace_tools.py` couvrent les API propres à une plateforme (`killpg`, `CREATE_NEW_PROCESS_GROUP`, `windll`).
+
+## Documentation pédagogique
+
+`docs/` explique le *pourquoi* : décisions d'architecture (`docs/adr/`, une par décision, à écrire le jour où elle est prise), analyses (`docs/analyses/`) et revues statiques datées (`docs/revues/`). Point d'entrée : `docs/README.md`. Toute décision structurante nouvelle (couche, dépendance, comportement de sécurité) doit produire un ADR à partir de `docs/adr/0000-gabarit.md`.
 
 ## Architecture
 
