@@ -21,7 +21,14 @@ Réponse aux deux vérifications recommandées par l'ADR [0016](../adr/0016-choi
 
 **Cause** : `cli.py` importe au chargement les modules qui tirent LangChain et LangGraph, même pour `--help` et `iacli init`, qui n'en ont pas besoin.
 
-**Piste** : importer ces modules seulement dans `handle_chat` (import local), avec un test qui échoue si `iacli --help` importe `langchain_core`. C'est une correction de code, à faire en TDD et hors de ce commit de documentation. Elle bénéficie à tous les cas, et pas seulement à un éventuel changement de langage.
+**Correction appliquée** (TDD, `tests/test_startup_imports.py`) : `cli.py` n'importe plus LangChain, LangGraph, `rich`, `prompt_toolkit` ni Textual au chargement ; `services/ports.py` n'importe `BaseTool` que pour le typage. Ces bibliothèques ne sont chargées que par `chat` et `--tui`.
+
+| Commande (`python -m iacli.cli`) | Avant | Après |
+|---|---|---|
+| `--help` | 5,2 à 5,7 s | **0,73 à 0,83 s** |
+| `init --help` | non mesuré | 0,74 à 0,82 s |
+
+Ces « après » ont été mesurés sur le code source avec `PYTHONPATH=src`, pas sur la commande `iacli` installée, qui n'a pas été réinstallée. Le démarrage de `chat` reste à environ 5 s : le coût est déplacé, pas supprimé. Il peut être réduit à son tour (différer `langsmith`, réduire `workspace_tools`).
 
 ## 2. Binaire autonome (PyInstaller, mode dossier)
 
@@ -42,6 +49,7 @@ Réponse aux deux vérifications recommandées par l'ADR [0016](../adr/0016-choi
 
 | Priorité | Action |
 |---|---|
-| 1 | Imports différés pour `--help` et `init` (TDD) |
+| 1 | ~~Imports différés pour `--help` et `init`~~ : fait |
+| 1 bis | Mesurer et réduire le démarrage de `chat` lui-même |
 | 2 | Tester `iacli chat` et `--tui` dans le binaire, avec Ollama |
 | 3 | Refaire les mesures sur une autre machine et sous Linux |
