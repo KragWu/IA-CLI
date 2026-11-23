@@ -10,6 +10,7 @@ import pytest
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from iacli.adapters.cli_chat import CliChatPresenter
+from iacli.adapters.cli_presenter import CliPresenter
 from iacli.cli import build_parser, handle_chat
 from iacli.domain.config import (
     ConfigurationState,
@@ -207,6 +208,8 @@ def _handle_chat_with_capabilities(
     chat_kwargs=None,
     instructions_bytes=b"Mes instructions",
 ):
+    # Le message de chargement irait sur la sortie d'erreur que ces tests examinent.
+    monkeypatch.setattr(CliPresenter, "report_progress", lambda self, message: None)
     (tmp_path / "IACLI.md").write_bytes(instructions_bytes)
     settings = OllamaSettings(
         "http://ollama.test:11434",
