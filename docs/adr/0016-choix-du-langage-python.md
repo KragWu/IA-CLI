@@ -51,8 +51,8 @@ Ce sont des **hypothèses de réflexion**, sans mesure derrière.
 
 Ne pas changer de langage aujourd'hui : rien de mesuré ne le justifie. En revanche, **préparer la réversibilité à faible coût** :
 
-1. Mesurer le démarrage de `iacli --help` et le noter dans une revue.
-2. Tester une distribution en binaire autonome sur Windows avant de conclure à un problème de langage.
+1. ~~Mesurer le démarrage de `iacli --help`~~ : fait, 5,3 s, causé par les imports de LangChain/LangGraph et non par le langage ([mesures](../revues/2026-11-23-demarrage-et-binaire.md)). Différer ces imports.
+2. ~~Tester une distribution en binaire autonome sur Windows~~ : fait pour `--help` seulement (PyInstaller, 45 Mo, démarrage inchangé). Reste à valider `chat` et `--tui`.
 3. Décider si les types LangChain doivent rester dans les ports (ADR à écrire), faute de quoi la migration d'un composant coûtera plus.
 4. Rouvrir cet ADR si **deux** déclencheurs du tableau se confirment sur plusieurs semaines.
 
