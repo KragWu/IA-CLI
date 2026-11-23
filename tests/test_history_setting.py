@@ -10,6 +10,7 @@ from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
 from iacli import cli
+from iacli.adapters import terminal_input, terminal_render
 from iacli.adapters.terminal_input import create_prompt_input
 from iacli.domain.commands import COMMANDS
 from iacli.domain.config import (
@@ -131,8 +132,8 @@ def test_the_chat_presenter_gets_no_history_path_when_none_is_given(monkeypatch)
 
     monkeypatch.setattr(cli.sys, "stdin", Tty())
     monkeypatch.setattr(cli.sys, "stdout", Tty())
-    monkeypatch.setattr(cli, "supports_ansi", lambda: True)
-    monkeypatch.setattr(cli, "create_prompt_input", fake_create_prompt_input)
+    monkeypatch.setattr(terminal_render, "supports_ansi", lambda: True)
+    monkeypatch.setattr(terminal_input, "create_prompt_input", fake_create_prompt_input)
 
     cli.create_chat_presenter(None)
 
@@ -171,7 +172,7 @@ def test_handle_chat_saves_the_history_only_when_enabled(
     monkeypatch.setattr(
         cli, "create_chat_presenter", lambda history: received.append(history)
     )
-    monkeypatch.setattr("iacli.cli.run_chat", lambda *args, **kwargs: None)
+    monkeypatch.setattr("iacli.services.chat.run_chat", lambda *args, **kwargs: None)
 
     cli.handle_chat(Namespace(config_dir=tmp_path))
 

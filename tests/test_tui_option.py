@@ -64,7 +64,7 @@ def test_tui_runs_the_textual_app_instead_of_the_console_loop(
     monkeypatch.setattr(sys, "stdin", _Tty())
     monkeypatch.setattr(sys, "stdout", _Tty())
     monkeypatch.setattr(
-        "iacli.cli.run_chat",
+        "iacli.services.chat.run_chat",
         lambda *a, **k: pytest.fail("la boucle console ne doit pas démarrer"),
     )
     monkeypatch.setattr(cli, "run_tui", lambda app: started.append(app))
@@ -87,7 +87,7 @@ def test_the_console_loop_is_still_used_without_the_option(
     chat_environment, monkeypatch
 ):
     calls = []
-    monkeypatch.setattr("iacli.cli.run_chat", lambda *a, **k: calls.append(1))
+    monkeypatch.setattr("iacli.services.chat.run_chat", lambda *a, **k: calls.append(1))
 
     handle_chat(Namespace(config_dir=chat_environment))
 

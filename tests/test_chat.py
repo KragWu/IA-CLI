@@ -136,7 +136,7 @@ def test_chat_handler_uses_configured_model_and_instructions(
         create_chat_model,
     )
     monkeypatch.setattr(
-        "iacli.cli.run_chat",
+        "iacli.services.chat.run_chat",
         lambda *args, **kwargs: chat_calls.append((args, kwargs)),
     )
 
@@ -247,7 +247,7 @@ def _handle_chat_with_capabilities(
         if chat_kwargs is not None:
             chat_kwargs.update(kwargs)
 
-    monkeypatch.setattr("iacli.cli.run_chat", fake_run_chat)
+    monkeypatch.setattr("iacli.services.chat.run_chat", fake_run_chat)
 
     handle_chat(Namespace(config_dir=tmp_path))
     return chat_calls
