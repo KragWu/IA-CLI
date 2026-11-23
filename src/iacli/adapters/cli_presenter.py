@@ -114,6 +114,10 @@ class CliPresenter:
     def report_interruption(self) -> None:
         self._error_output("[iacli] Opération annulée par l'utilisateur.")
 
+    def report_progress(self, message: str) -> None:
+        """Annonce une attente (chargement) sur la sortie d'erreur, sans polluer la sortie standard."""
+        self._error_output(f"[iacli] {message}")
+
     def report_warning(self, message: str) -> None:
         self._error_output(f"[iacli] Avertissement : {message}")
 

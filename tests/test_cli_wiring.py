@@ -1,3 +1,4 @@
+import contextlib
 import io
 import sys
 
@@ -114,3 +115,27 @@ def test_the_plain_prompt_is_used_when_the_rich_prompt_cannot_start(
     presenter = cli.create_chat_presenter(tmp_path / "history")
 
     assert presenter.prompt() == "ligne lue"
+
+
+def test_chat_announces_the_loading_before_reading_the_configuration(
+    monkeypatch, capsys
+):
+    from argparse import Namespace
+
+    events = []
+
+    class StopHere(Exception):
+        pass
+
+    class FailingConfiguration:
+        def ensure_configuration(self, directory):
+            events.append("configuration")
+            raise StopHere
+
+    monkeypatch.setattr(cli, "FileConfigurationGateway", FailingConfiguration)
+
+    with contextlib.suppress(StopHere):
+        cli.handle_chat(Namespace(config_dir=None, tui=False))
+
+    assert events == ["configuration"]
+    assert "Chargement" in capsys.readouterr().err
