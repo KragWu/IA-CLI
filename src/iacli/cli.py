@@ -9,12 +9,6 @@ from typing import TYPE_CHECKING
 
 from iacli.adapters.cli_chat import RESPONSE_MARGIN, CliChatPresenter
 from iacli.adapters.cli_presenter import CliPresenter
-from iacli.adapters.terminal_input import create_prompt_input
-from iacli.adapters.terminal_render import (
-    render_diff,
-    render_markdown,
-    supports_ansi,
-)
 from iacli.domain.commands import COMMANDS
 from iacli.domain.config import OllamaSettings, resolve_newline
 from iacli.domain.status import PromptStatus
@@ -22,11 +16,13 @@ from iacli.infrastructure.configuration import FileConfigurationGateway
 from iacli.infrastructure.history import FileHistoryStore
 from iacli.infrastructure.ollama import OllamaClient
 from iacli.infrastructure.system import LocalSystemGateway
-from iacli.infrastructure.workspace_tools import create_workspace_tools
-from iacli.services.chat import ChatSession, run_chat
 from iacli.services.initialize import InitializeApplication
 from iacli.services.ports import ChatPresenter, OllamaGateway, ToolsFactory
 
+# Démarrage rapide : LangChain, LangGraph, `rich`, `prompt_toolkit` et Textual coûtent
+# plusieurs secondes d'import. Ils ne sont importés (dans les fonctions ci-dessous) que par
+# les commandes qui en ont besoin, jamais pour `--help` ni pour `init`
+# (`tests/test_startup_imports.py`).
 if TYPE_CHECKING:
     from iacli.adapters.textual_chat import ChatApp
 
@@ -60,6 +56,9 @@ def handle_chat(args: argparse.Namespace) -> None:
     supérieur au contexte maximal du modèle est plafonné avec un avertissement.
     """
     from langchain_ollama import ChatOllama
+
+    from iacli.infrastructure.workspace_tools import create_workspace_tools
+    from iacli.services.chat import run_chat
 
     use_tui = getattr(args, "tui", False)
     if use_tui and not (sys.stdin.isatty() and sys.stdout.isatty()):
@@ -155,7 +154,9 @@ def create_tui_app(
     history_path: Path | None = None,
 ) -> "ChatApp":
     """Application Textual (option `--tui`), câblée avec la session de chat."""
+    from iacli.adapters.terminal_render import render_diff, render_markdown
     from iacli.adapters.textual_chat import ChatApp
+    from iacli.services.chat import ChatSession
 
     def create_session(presenter: ChatPresenter) -> ChatSession:
         return ChatSession(
@@ -186,6 +187,13 @@ def create_chat_presenter(history_path: Path | None) -> CliChatPresenter:
     """Presenter du chat : rendu riche et saisie avancée seulement dans un terminal interactif.
 
     Redirigé (tube, fichier, tests), il garde `input` et un affichage en texte brut."""
+    from iacli.adapters.terminal_input import create_prompt_input
+    from iacli.adapters.terminal_render import (
+        render_diff,
+        render_markdown,
+        supports_ansi,
+    )
+
     ansi_output = sys.stdout.isatty() and supports_ansi()
     presenter: CliChatPresenter
 
