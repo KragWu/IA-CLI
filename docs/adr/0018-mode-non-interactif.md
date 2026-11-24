@@ -158,3 +158,13 @@ Pistes, à trancher (non faites) :
 3. **Ne rien changer** et documenter le risque.
 
 Je recommande la piste 1 : elle corrige la cause (le modèle ne sait pas pourquoi) sans changer l'interface publique.
+
+### Piste 1 réalisée (2026-11-24)
+
+`create_workspace_tools` accepte `write_refusal` et `shell_refusal` (par défaut : « refusée par l'utilisateur », donc **aucun changement en mode interactif**, garanti par un test). Le mode `-p` fournit, via `partial`, des messages qui disent la cause : « mode non interactif, sans `--allow-write` ; l'utilisateur doit relancer avec cette option ». Aucun changement de port : le câblage reste dans `cli.py`.
+
+Même essai réel, même modèle, sans option :
+
+> Le fichier `notes.txt` ne peut pas être créé dans le mode actif. Pour écrire des fichiers, vous devez relancer la commande avec l'option `--allow-write`.
+
+La réponse sur la sortie standard est maintenant **vraie et exploitable** (elle nomme l'option à ajouter). Le code de sortie reste 0, comme décidé : le modèle a répondu, et l'action refusée est tracée sur la sortie d'erreur.
