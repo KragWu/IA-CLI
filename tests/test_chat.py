@@ -207,6 +207,8 @@ def _handle_chat_with_capabilities(
     model_arguments=None,
     chat_kwargs=None,
     instructions_bytes=b"Mes instructions",
+    requested_model=None,
+    installed=("coder:latest",),
 ):
     # Le message de chargement irait sur la sortie d'erreur que ces tests examinent.
     monkeypatch.setattr(CliPresenter, "report_progress", lambda self, message: None)
@@ -221,10 +223,10 @@ def _handle_chat_with_capabilities(
 
     class FakeGateway:
         def installed_models(self):
-            return {"coder:latest"}
+            return set(installed)
 
         def model_info(self, model):
-            assert model == "coder:latest"
+            assert model == (requested_model or "coder:latest")
             return ModelInfo(
                 capabilities=None if capabilities is None else frozenset(capabilities),
                 context_length=context_length,
@@ -252,7 +254,7 @@ def _handle_chat_with_capabilities(
 
     monkeypatch.setattr("iacli.services.chat.run_chat", fake_run_chat)
 
-    handle_chat(Namespace(config_dir=tmp_path))
+    handle_chat(Namespace(config_dir=tmp_path, model=requested_model))
     return chat_calls
 
 
