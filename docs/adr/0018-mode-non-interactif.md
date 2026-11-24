@@ -130,10 +130,13 @@ Il n'y a pas besoin d'une nouvelle option : `--config-dir` existe déjà et `IAC
 
 ## Plan de réalisation (TDD, un commit par étape)
 
-1. `--model` sur `iacli`/`chat` (test : le modèle demandé remplace le défaut, erreur si absent).
-2. `-p` et ses incompatibilités (`--tui`, `init`), avec le texte brut sans appel au modèle (faux modèle).
-3. `HeadlessPresenter` : flux standard/erreur, aucun ANSI, état d'erreur.
-4. Politique de confirmation : refus par défaut, `--allow-write`, `--allow-shell`, journalisation.
-5. Codes de sortie (0, 1, 130) depuis l'état de l'adaptateur.
-6. README et `CLAUDE.md` : section dédiée, avec l'avertissement de sécurité.
-7. (avec le benchmark) `--output-format json` : réponse, appels d'outils, durées, tokens.
+| # | Étape | État |
+|---|---|---|
+| 1 | `--model` sur `iacli` et `chat` | fait (`8763aca`) |
+| 2 | `-p` et ses validations (incompatibilités, texte vide, `-p -`) | fait (`9a0beae`) |
+| 3 | `HeadlessPresenter` et câblage (flux standard / erreur, aucun ANSI) | fait (`e23396c`) |
+| 3 bis | UTF-8 forcé sur les sorties redirigées (cp1252 sous Windows) | fait (`194debc`) |
+| 4 | `--allow-write` et `--allow-shell`, actions acceptées journalisées sur la sortie d'erreur | fait |
+| 5 | Codes de sortie (0, 1, 130, réponse vide) depuis l'état de l'adaptateur | fait avec l'étape 3 : sans eux, `-p` aurait répondu « succès » à tort |
+| 6 | README et `CLAUDE.md` : section dédiée, avec l'avertissement de sécurité | à faire |
+| 7 | (avec le benchmark) `--output-format json` : réponse, appels d'outils, durées, tokens | à faire |

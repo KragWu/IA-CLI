@@ -145,3 +145,82 @@ def test_main_returns_zero_when_the_handler_returns_nothing(monkeypatch):
     monkeypatch.setattr("sys.argv", ["iacli", "chat"])
 
     assert cli.main() == 0
+
+
+def test_the_allow_options_are_accepted_by_iacli_and_by_chat():
+    parser = build_parser()
+
+    root = parser.parse_args(["-p", "x", "--allow-write", "--allow-shell"])
+    chat = parser.parse_args(["chat", "-p", "x", "--allow-write", "--allow-shell"])
+
+    assert (root.allow_write, root.allow_shell) == (True, True)
+    assert (chat.allow_write, chat.allow_shell) == (True, True)
+
+
+def test_nothing_is_allowed_by_default():
+    args = build_parser().parse_args(["-p", "x"])
+
+    assert (args.allow_write, args.allow_shell) == (False, False)
+
+
+@pytest.mark.parametrize("option", ["--allow-write", "--allow-shell"])
+def test_the_allow_options_need_a_prompt(option, capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        parse_arguments([option])
+
+    assert exit_info.value.code == 2
+    err = capsys.readouterr().err
+    assert option in err
+    assert "-p" in err
+
+
+def test_the_allow_options_reach_the_headless_run(tmp_path, monkeypatch):
+    received = {}
+
+    def fake_run_headless(model, workspace, instructions, model_name, prompt, **kwargs):
+        received.update(kwargs)
+        return 0
+
+    monkeypatch.setattr("iacli.cli.run_headless", fake_run_headless, raising=False)
+
+    _handle_chat_with_capabilities(
+        tmp_path,
+        monkeypatch,
+        {"tools"},
+        prompt="x",
+        allow_write=True,
+        allow_shell=False,
+    )
+
+    assert received["allow_write"] is True
+    assert received["allow_shell"] is False
+
+
+def test_run_headless_gives_the_policy_to_its_presenter(tmp_path):
+    from langchain_core.messages import AIMessage
+
+    from iacli.cli import run_headless
+    from tests.fakes import FakeChatModel
+
+    written = []
+
+    def tools_factory(
+        workspace, confirm_file_write, confirm_shell_command, on_action_timing=None
+    ):
+        written.append(confirm_file_write("a.txt", "+x"))
+        written.append(confirm_shell_command("ls", workspace))
+        return []
+
+    run_headless(
+        FakeChatModel([AIMessage(content="ok")]),
+        tmp_path,
+        "",
+        "fake-model",
+        "x",
+        tools_factory=tools_factory,
+        context_limit=None,
+        allow_write=True,
+        allow_shell=False,
+    )
+
+    assert written == [True, False]

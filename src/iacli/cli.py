@@ -133,6 +133,8 @@ def handle_chat(args: argparse.Namespace) -> int | None:
             prompt,
             tools_factory=tools_factory,
             context_limit=num_ctx,
+            allow_write=getattr(args, "allow_write", False),
+            allow_shell=getattr(args, "allow_shell", False),
         )
     history_path = (
         configuration.directory / "history" if configuration.chat.save_history else None
@@ -171,12 +173,16 @@ def run_headless(
     *,
     tools_factory: ToolsFactory,
     context_limit: int | None,
+    allow_write: bool = False,
+    allow_shell: bool = False,
 ) -> int:
-    """Traite `prompt` en un seul tour sans interface et renvoie le code de sortie."""
+    """Traite `prompt` en un seul tour sans interface et renvoie le code de sortie.
+
+    Écritures et commandes shell sont refusées, sauf `allow_write` / `allow_shell`."""
     from iacli.adapters.headless_chat import HeadlessPresenter
     from iacli.services.chat import ChatSession
 
-    presenter = HeadlessPresenter()
+    presenter = HeadlessPresenter(allow_write=allow_write, allow_shell=allow_shell)
     session = ChatSession(
         model,
         workspace,
@@ -289,6 +295,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Modèle Ollama de ce lancement (remplace celui de config.toml)",
     )
     parser.add_argument(
+        "--allow-write",
+        action="store_true",
+        default=False,
+        help="Avec -p : accepte les écritures de fichiers (refusées par défaut)",
+    )
+    parser.add_argument(
+        "--allow-shell",
+        action="store_true",
+        default=False,
+        help="Avec -p : accepte les commandes shell (refusées par défaut)",
+    )
+    parser.add_argument(
         "-p",
         "--prompt",
         default=None,
@@ -329,6 +347,18 @@ def build_parser() -> argparse.ArgumentParser:
         help="Modèle Ollama de ce lancement (remplace celui de config.toml)",
     )
     chat_parser.add_argument(
+        "--allow-write",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="Avec -p : accepte les écritures de fichiers (refusées par défaut)",
+    )
+    chat_parser.add_argument(
+        "--allow-shell",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="Avec -p : accepte les commandes shell (refusées par défaut)",
+    )
+    chat_parser.add_argument(
         "-p",
         "--prompt",
         default=argparse.SUPPRESS,
@@ -361,6 +391,14 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error(
             "--model ne s'applique qu'à la conversation (iacli ou iacli chat)."
         )
+    for option, allowed in (
+        ("--allow-write", args.allow_write),
+        ("--allow-shell", args.allow_shell),
+    ):
+        if allowed and args.prompt is None:
+            parser.error(
+                f"{option} exige -p : sans -p, les confirmations sont interactives."
+            )
     if args.prompt is not None:
         if args.command == "init":
             parser.error("-p ne s'applique qu'à la conversation (iacli ou iacli chat).")
