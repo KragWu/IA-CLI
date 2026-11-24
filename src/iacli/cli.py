@@ -125,13 +125,19 @@ def handle_chat(args: argparse.Namespace) -> int | None:
     workspace = Path.cwd().resolve()
     if prompt is not None:
         # Mode non interactif (ADR 0018) : un seul tour, la réponse sur la sortie standard.
+        from iacli.adapters.headless_chat import SHELL_REFUSAL, WRITE_REFUSAL
+
         return run_headless(
             model,
             workspace,
             instructions,
             model_name,
             prompt,
-            tools_factory=tools_factory,
+            tools_factory=partial(
+                tools_factory,
+                write_refusal=WRITE_REFUSAL,
+                shell_refusal=SHELL_REFUSAL,
+            ),
             context_limit=num_ctx,
             allow_write=getattr(args, "allow_write", False),
             allow_shell=getattr(args, "allow_shell", False),

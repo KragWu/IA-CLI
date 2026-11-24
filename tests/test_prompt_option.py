@@ -224,3 +224,46 @@ def test_run_headless_gives_the_policy_to_its_presenter(tmp_path):
     )
 
     assert written == [True, False]
+
+
+def test_the_model_is_told_why_an_action_is_refused_in_the_headless_mode(
+    tmp_path, monkeypatch
+):
+    received = {}
+
+    def fake_run_headless(model, workspace, instructions, model_name, prompt, **kwargs):
+        received.update(kwargs)
+        return 0
+
+    monkeypatch.setattr("iacli.cli.run_headless", fake_run_headless, raising=False)
+    _handle_chat_with_capabilities(tmp_path, monkeypatch, {"tools"}, prompt="x")
+    tools = {
+        item.name: item
+        for item in received["tools_factory"](
+            tmp_path, lambda _path, _diff: False, lambda _command, _cwd: False
+        )
+    }
+
+    write_result = tools["write_file"].invoke({"path": "a.txt", "content": "x"})
+    shell_result = tools["run_shell"].invoke({"command": "echo x"})
+
+    assert "--allow-write" in write_result
+    assert "mode non interactif" in write_result
+    assert "--allow-shell" in shell_result
+    assert "mode non interactif" in shell_result
+    assert "par l'utilisateur" not in write_result
+
+
+def test_the_interactive_refusal_message_is_unchanged(tmp_path, monkeypatch):
+    chat_kwargs = {}
+    _handle_chat_with_capabilities(
+        tmp_path, monkeypatch, {"tools"}, chat_kwargs=chat_kwargs
+    )
+    tools = {
+        item.name: item
+        for item in chat_kwargs["tools_factory"](
+            tmp_path, lambda _path, _diff: False, lambda _command, _cwd: False
+        )
+    }
+
+    assert "par l'utilisateur" in tools["run_shell"].invoke({"command": "echo x"})
