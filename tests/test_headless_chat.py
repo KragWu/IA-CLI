@@ -1,12 +1,14 @@
 """Presenter du mode non interactif (ADR 0018, étape 3) : la réponse seule sur la sortie
 standard, tout le reste sur la sortie d'erreur, aucun ANSI, une politique de confirmation."""
 
+import io
+import sys
 from pathlib import Path
 
 import pytest
 from langchain_core.messages import AIMessage
 
-from iacli.adapters.headless_chat import HeadlessPresenter
+from iacli.adapters.headless_chat import HeadlessPresenter, use_utf8_output
 from iacli.domain.commands import COMMANDS
 from iacli.services.chat import ChatSession
 from tests.fakes import FakeChatModel
@@ -160,3 +162,45 @@ def test_slash_commands_work_as_in_the_interactive_mode(tmp_path, slash):
 
     assert session.handle(slash) is True
     assert presenter.finish() == 0
+
+
+def _redirected(encoding):
+    """Flux redirigé (ni terminal) tel que Python Windows en ouvre un : cp1252 par défaut."""
+    raw = io.BytesIO()
+    return raw, io.TextIOWrapper(
+        raw, encoding=encoding, write_through=True, newline=chr(10)
+    )
+
+
+def test_redirected_outputs_are_forced_to_utf_8(monkeypatch):
+    out_raw, out = _redirected("cp1252")
+    err_raw, err = _redirected("cp1252")
+    monkeypatch.setattr(sys, "stdout", out)
+    monkeypatch.setattr(sys, "stderr", err)
+
+    use_utf8_output()
+    print("réponse \U0001f600 accentuée")
+    print("modèle", file=sys.stderr)
+
+    assert out_raw.getvalue().decode("utf-8") == "réponse \U0001f600 accentuée\n"
+    assert err_raw.getvalue().decode("utf-8") == "modèle\n"
+
+
+def test_a_terminal_output_is_left_as_it_is(monkeypatch):
+    class Tty(io.TextIOWrapper):
+        def isatty(self):
+            return True
+
+    stream = Tty(io.BytesIO(), encoding="cp1252")
+    monkeypatch.setattr(sys, "stdout", stream)
+
+    use_utf8_output()
+
+    assert stream.encoding == "cp1252"
+
+
+def test_a_stream_that_cannot_be_reconfigured_is_ignored(monkeypatch):
+    monkeypatch.setattr(sys, "stdout", io.StringIO())
+    monkeypatch.setattr(sys, "stderr", None)
+
+    use_utf8_output()  # ne doit pas lever

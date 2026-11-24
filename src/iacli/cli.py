@@ -376,6 +376,10 @@ def main() -> int:
     Sans sous-commande, la conversation (`chat`) est lancée.
     """
     args = parse_arguments()
+    if args.prompt is not None:
+        from iacli.adapters.headless_chat import use_utf8_output
+
+        use_utf8_output()
 
     try:
         # Un gestionnaire peut renvoyer un code de sortie (mode non interactif) ; rien = 0.
