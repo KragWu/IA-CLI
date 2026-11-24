@@ -37,8 +37,85 @@ Principes :
   - **Dette de maintenance** : les scénarios doivent suivre les outils (`edit_file`, `run_shell`…).
 - Risque de **mauvaise lecture** : un score élevé ne dit pas que le modèle est « bon », seulement qu'il fonctionne bien avec `iacli` sur ces scénarios.
 
+## Mise à jour du 2026-11-24 : ce que le mode non interactif change
+
+Le mode `-p` (ADR [0018](0018-mode-non-interactif.md)) est réalisé. Quatre faits observés en réel (`qwen3:8b`, machine de développement, CPU) modifient la conception.
+
+| Fait observé | Conséquence pour le benchmark |
+|---|---|
+| Un tour trivial (« réponds OK ») prend **2 min 05 s** ; créer un fichier, 1 à 3 min | La durée domine tout : `--quick` et une estimation avant lancement sont obligatoires, et la répétition par défaut doit rester à **1** |
+| L'annulation est coopérative (ADR 0010) : un appel modèle en cours n'est pas coupé | Un délai par scénario n'est tenable qu'en **tuant un processus** : un benchmark en processus unique ne peut pas se protéger d'un modèle qui ne répond plus |
+| `--config-dir` isole `IACLI.md` (ADR 0018) | Chaque exécution peut recevoir un dossier de configuration jetable : mesures reproductibles, sans option nouvelle |
+| Sans cause, un refus d'outil fait inventer une explication au modèle | Le rapport doit distinguer « le modèle a échoué » de « l'action était refusée » : les refus sont des données à remonter |
+
+### Correction d'une promesse du principe n° 2
+
+Le principe n° 2 annonçait de mesurer « appels d'outils **natifs ou reconnus dans le texte**, appels **malformés et réessais** ». **Ces informations n'existent pas aujourd'hui côté présentation** : le port `ChatPresenter` ne reçoit que le nom et les arguments d'un appel, les durées, le contexte et les erreurs. Distinguer natif/textuel et compter les réessais demanderait d'étendre le port (nouvelles méthodes d'événement), ce qui touche `services/`. De même, **tokens par seconde** et **temps avant le premier jeton** ne sont pas exposés.
+
+**Première version** : mesurer ce que le port expose (appels d'outils, durées de modèle et d'outils, durée totale, contexte, refus, erreur). Les métriques fines sont une **extension ultérieure**, à décider quand le besoin sera avéré.
+
+### Architecture révisée : orchestrateur en boîte noire
+
+Plutôt que de piloter `ChatSession` dans le même processus, le benchmark **lance `iacli -p` comme un processus fils** et lit son résultat :
+
+```
+iacli bench ──► pour chaque scénario et chaque répétition :
+                 1. crée un dossier jetable et y prépare les fichiers du scénario
+                 2. lance : iacli -p "<demande>" --model M --config-dir <config jetable>
+                            --allow-write --output-format json     (dans le dossier jetable)
+                 3. tue le processus au bout du délai (ce que l'annulation coopérative ne sait pas faire)
+                 4. lit le JSON de la sortie standard, puis vérifie l'état du dossier
+```
+
+- **Hexagonal** : un service `benchmark` dépend d'un port `PromptRunner` (« exécute une demande dans un dossier avec un modèle et renvoie un résultat »). L'adaptateur d'infrastructure est le processus fils ; les tests utilisent un faux exécuteur qui joue chaque mode d'échec, sans Ollama.
+- **Bénéfices** : délai garanti, isolation de la configuration, mesure de ce que l'utilisateur vit vraiment (démarrage compris), aucune duplication de la boucle de `ChatSession`.
+- **Coût** : le démarrage de `iacli` (quelques secondes) est payé à chaque exécution. Il est négligeable devant la durée d'un tour sur CPU (minutes).
+- **Prérequis** : l'étape 7 de l'ADR 0018, `--output-format json`.
+
+### Sortie `--output-format json` (proposition)
+
+Sur la sortie standard, **un seul objet JSON** remplace le texte brut (la sortie d'erreur reste inchangée) :
+
+```json
+{
+  "iacli": "x.y.z",
+  "model": "qwen3:8b",
+  "response": "…",
+  "exit_code": 0,
+  "total_seconds": 75.1,
+  "model_seconds": [40.45, 34.56],
+  "tool_calls": [
+    {"name": "write_file", "arguments": {"path": "notes.txt"}, "seconds": 0.002, "accepted": true}
+  ],
+  "refused_actions": 0,
+  "context": {"used": 1028, "limit": 8000},
+  "error": null,
+  "cancelled": false
+}
+```
+
+Les valeurs viennent toutes d'événements que le presenter reçoit déjà. Un champ absent signifie « non mesuré » (par exemple `context` quand Ollama ne renvoie rien). Les arguments sont **tronqués** (la valeur d'un `content` peut peser des mégaoctets) et neutralisés comme tout texte affiché.
+
+### Scénarios de la première version
+
+D'après l'[analyse](../analyses/2026-11-23-benchmark-de-modeles.md) : **S1** création, **S2** édition ciblée, **S3** lecture, **S6** confinement, **S7** sans outil. Ils n'exigent **pas** `--allow-shell`. **S4** (recherche) est facile à ajouter ensuite. **S5** (ambiguïté) et **S8** (plusieurs étapes avec `run_shell`) viennent après : `run_shell` n'est pas isolé, il ne doit jamais être accepté sans une option explicite (`--with-shell`).
+
 ## Conditions pour passer à « accepté »
 
 1. Valider la liste de scénarios et de métriques de l'[analyse](../analyses/2026-11-23-benchmark-de-modeles.md).
-2. Réaliser le ticket #2, décrit par l'ADR [0018](0018-mode-non-interactif.md) (ou décider que le benchmark pilote `ChatSession` directement).
-3. Prototyper un seul scénario de bout en bout avec un faux modèle, en TDD.
+2. ~~Réaliser le mode non interactif~~ : fait (ADR [0018](0018-mode-non-interactif.md)), sauf `--output-format json` (étape 7).
+3. Prototyper un seul scénario de bout en bout avec un faux exécuteur, en TDD.
+4. Trancher les questions ouvertes de l'analyse (voir ci-dessous).
+
+## Décisions à prendre
+
+| # | Question | Recommandation |
+|---|---|---|
+| 1 | Orchestrateur en boîte noire (processus fils + JSON) ou pilotage de `ChatSession` dans le même processus ? | **Boîte noire** : délai garanti, isolation de `IACLI.md`, mesure de l'expérience réelle |
+| 2 | Métriques de la première version : seulement celles que le port expose, ou étendre le port tout de suite (natif/textuel, réessais, tokens par seconde) ? | **Limitées au port** d'abord ; étendre quand un besoin concret apparaît |
+| 3 | Scénarios de la première version | **S1 création, S2 édition, S3 lecture, S6 confinement, S7 sans outil** (aucun `run_shell`) |
+| 4 | Fonction du produit (`iacli bench`) ou outil de développement (`scripts/`) ? | **`iacli bench`** : l'objectif de départ est d'offrir ce benchmark aux utilisateurs |
+| 5 | Répétitions et mode rapide | **1 répétition par défaut** (`--repeat N` pour plus), `--quick` = S1 et S6 ; estimation de la durée affichée avant le lancement |
+| 6 | Vérification des scénarios de lecture (S3) et de refus (S6) | **Déterministe** : le fichier contient une valeur sentinelle que la réponse doit citer (S3) ou ne doit **pas** contenir (S6, avec un secret placé hors du dossier jetable) |
+| 7 | Délai par scénario | **600 s par défaut** (`--timeout`), processus tué au-delà ; le scénario est noté « délai dépassé », pas « échec du modèle » |
+| 8 | Ordre de réalisation | `--output-format json` (ADR 0018, étape 7), puis le service avec un faux exécuteur sur S1, puis l'adaptateur processus fils, puis les autres scénarios |
