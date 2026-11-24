@@ -18,6 +18,19 @@ EXIT_ERROR = 1
 EXIT_INTERRUPTED = 130
 
 
+def use_utf8_output() -> None:
+    """Force l'UTF-8 sur les sorties **redirigées** (tube, fichier).
+
+    Sous Windows, Python écrit alors en cp1252 : les accents seraient illisibles pour un
+    lecteur UTF-8, et un caractère hors cp1252 (emoji, par exemple) ferait échouer l'écriture
+    de la réponse. Un terminal garde son encodage."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is None or stream.isatty():
+            continue
+        reconfigure(encoding="utf-8")
+
+
 def _print_to_stderr(line: str) -> None:
     print(line, file=sys.stderr)
 
