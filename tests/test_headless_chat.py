@@ -204,3 +204,66 @@ def test_a_stream_that_cannot_be_reconfigured_is_ignored(monkeypatch):
     monkeypatch.setattr(sys, "stderr", None)
 
     use_utf8_output()  # ne doit pas lever
+
+
+def test_allow_write_accepts_writes_and_logs_the_diff_on_the_error_output():
+    out, err = [], []
+    presenter = HeadlessPresenter(
+        output_fn=out.append, error_fn=err.append, allow_write=True
+    )
+
+    accepted = presenter.confirm_file_write("a.txt", "-ancien" + chr(10) + "+nouveau")
+
+    assert accepted is True
+    assert out == []
+    text = chr(10).join(err)
+    assert "a.txt" in text
+    assert "+nouveau" in text
+    assert "--allow-write" in text
+
+
+def test_allow_write_does_not_accept_shell_commands():
+    out, err = [], []
+    presenter = HeadlessPresenter(
+        output_fn=out.append, error_fn=err.append, allow_write=True
+    )
+
+    assert presenter.confirm_shell_command("ls", Path("/projet")) is False
+    assert "refus" in chr(10).join(err).lower()
+
+
+def test_allow_shell_accepts_commands_and_logs_them():
+    out, err = [], []
+    presenter = HeadlessPresenter(
+        output_fn=out.append, error_fn=err.append, allow_shell=True
+    )
+
+    accepted = presenter.confirm_shell_command("pytest -q", Path("/projet"))
+
+    assert accepted is True
+    assert out == []
+    text = chr(10).join(err)
+    assert "pytest -q" in text
+    assert "/projet" in text.replace(chr(92), "/")
+    assert "--allow-shell" in text
+
+
+def test_allow_shell_does_not_accept_writes():
+    out, err = [], []
+    presenter = HeadlessPresenter(
+        output_fn=out.append, error_fn=err.append, allow_shell=True
+    )
+
+    assert presenter.confirm_file_write("a.txt", "+x") is False
+
+
+def test_what_is_accepted_is_logged_without_driving_the_terminal():
+    out, err = [], []
+    presenter = HeadlessPresenter(
+        output_fn=out.append, error_fn=err.append, allow_write=True, allow_shell=True
+    )
+
+    presenter.confirm_file_write("a.txt", "+" + chr(27) + "[31mrouge")
+    presenter.confirm_shell_command("echo " + chr(27) + "[2J", Path("/p"))
+
+    assert all(chr(27) not in line for line in err)

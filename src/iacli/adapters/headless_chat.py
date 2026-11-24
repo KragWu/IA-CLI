@@ -38,8 +38,11 @@ def _print_to_stderr(line: str) -> None:
 class HeadlessPresenter:
     """Implémente le port `ChatPresenter` sans lire la saisie.
 
-    Les écritures et les commandes shell sont **refusées** : personne ne peut répondre à une
-    confirmation. Le presenter mémorise ce qui s'est passé pour que `cli.py` en déduise le
+    Les écritures et les commandes shell sont **refusées par défaut** : personne ne peut
+    répondre à une confirmation. `allow_write` (`write_file`, `edit_file`) et `allow_shell`
+    (`run_shell`) les acceptent, séparément ; chaque action acceptée est écrite en entier sur
+    la sortie d'erreur (diff ou commande), pour garder une trace de ce qui a été fait sans
+    personne devant l'écran. Le presenter mémorise ce qui s'est passé pour que `cli.py` en déduise le
     code de sortie (`finish`) : un tour en échec ne lève pas d'exception, il passe par
     `show_error`."""
 
@@ -47,9 +50,14 @@ class HeadlessPresenter:
         self,
         output_fn: Callable[[str], None] = print,
         error_fn: Callable[[str], None] = _print_to_stderr,
+        *,
+        allow_write: bool = False,
+        allow_shell: bool = False,
     ) -> None:
         self._output = output_fn
         self._error = error_fn
+        self._allow_write = allow_write
+        self._allow_shell = allow_shell
         self._failed = False
         self._cancelled = False
         self._turn_started = False
@@ -128,11 +136,27 @@ class HeadlessPresenter:
     # --- confirmations : refus ------------------------------------------------------
 
     def confirm_file_write(self, path: str, diff: str) -> bool:
-        self._error(f"[iacli] Écriture refusée (mode non interactif) : {safe(path)}")
+        if self._allow_write:
+            self._error(f"[iacli] Écriture acceptée (--allow-write) : {safe(path)}")
+            self._error(safe(diff))
+            return True
+        self._error(
+            f"[iacli] Écriture refusée (mode non interactif, --allow-write pour "
+            f"l'autoriser) : {safe(path)}"
+        )
         return False
 
     def confirm_shell_command(self, command: str, workspace: Path) -> bool:
-        self._error(f"[iacli] Commande refusée (mode non interactif) : {safe(command)}")
+        if self._allow_shell:
+            self._error(
+                f"[iacli] Commande acceptée (--allow-shell) dans {safe(str(workspace))} : "
+                f"{safe(command)}"
+            )
+            return True
+        self._error(
+            f"[iacli] Commande refusée (mode non interactif, --allow-shell pour "
+            f"l'autoriser) : {safe(command)}"
+        )
         return False
 
     # --- code de sortie -------------------------------------------------------------

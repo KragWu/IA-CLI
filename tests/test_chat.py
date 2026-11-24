@@ -210,6 +210,8 @@ def _handle_chat_with_capabilities(
     requested_model=None,
     installed=("coder:latest",),
     prompt=None,
+    allow_write=False,
+    allow_shell=False,
 ):
     # Le message de chargement irait sur la sortie d'erreur que ces tests examinent.
     monkeypatch.setattr(CliPresenter, "report_progress", lambda self, message: None)
@@ -256,7 +258,13 @@ def _handle_chat_with_capabilities(
     monkeypatch.setattr("iacli.services.chat.run_chat", fake_run_chat)
 
     result = handle_chat(
-        Namespace(config_dir=tmp_path, model=requested_model, prompt=prompt)
+        Namespace(
+            config_dir=tmp_path,
+            model=requested_model,
+            prompt=prompt,
+            allow_write=allow_write,
+            allow_shell=allow_shell,
+        )
     )
     return chat_calls if prompt is None else result
 
