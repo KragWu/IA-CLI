@@ -48,7 +48,7 @@ def handle_init(args: argparse.Namespace) -> None:
     use_case.execute(args.config_dir)
 
 
-def handle_chat(args: argparse.Namespace) -> None:
+def handle_chat(args: argparse.Namespace) -> int | None:
     """Lance une conversation avec le modèle configuré.
 
     Refuse de démarrer (exception affichée par `main`) si `config.toml` est illisible,
@@ -57,6 +57,7 @@ def handle_chat(args: argparse.Namespace) -> None:
     """
     CliPresenter().report_progress("Chargement des bibliothèques du chat…")
 
+    prompt = getattr(args, "prompt", None)
     use_tui = getattr(args, "tui", False)
     if use_tui and not (sys.stdin.isatty() and sys.stdout.isatty()):
         # Avant toute lecture de la configuration ou tout appel à Ollama.
@@ -122,6 +123,17 @@ def handle_chat(args: argparse.Namespace) -> None:
         default_newline=resolve_newline(configuration.files.end_of_line, os.linesep),
     )
     workspace = Path.cwd().resolve()
+    if prompt is not None:
+        # Mode non interactif (ADR 0018) : un seul tour, la réponse sur la sortie standard.
+        return run_headless(
+            model,
+            workspace,
+            instructions,
+            model_name,
+            prompt,
+            tools_factory=tools_factory,
+            context_limit=num_ctx,
+        )
     history_path = (
         configuration.directory / "history" if configuration.chat.save_history else None
     )
@@ -137,7 +149,7 @@ def handle_chat(args: argparse.Namespace) -> None:
                 history_path=history_path,
             )
         )
-        return
+        return None
     run_chat(
         model,
         workspace,
@@ -147,6 +159,36 @@ def handle_chat(args: argparse.Namespace) -> None:
         tools_factory=tools_factory,
         context_limit=num_ctx,
     )
+    return None
+
+
+def run_headless(
+    model: object,
+    workspace: Path,
+    instructions: str,
+    model_name: str,
+    prompt: str,
+    *,
+    tools_factory: ToolsFactory,
+    context_limit: int | None,
+) -> int:
+    """Traite `prompt` en un seul tour sans interface et renvoie le code de sortie."""
+    from iacli.adapters.headless_chat import HeadlessPresenter
+    from iacli.services.chat import ChatSession
+
+    presenter = HeadlessPresenter()
+    session = ChatSession(
+        model,
+        workspace,
+        instructions,
+        model_name,
+        presenter=presenter,
+        tools_factory=tools_factory,
+        context_limit=context_limit,
+    )
+    session.start()
+    session.handle(prompt)
+    return presenter.finish()
 
 
 def create_tui_app(
@@ -336,8 +378,8 @@ def main() -> int:
     args = parse_arguments()
 
     try:
-        args.func(args)
-        return 0
+        # Un gestionnaire peut renvoyer un code de sortie (mode non interactif) ; rien = 0.
+        return args.func(args) or 0
     except KeyboardInterrupt:
         CliPresenter().report_interruption()
         return 130

@@ -5,6 +5,7 @@ import io
 import pytest
 
 from iacli.cli import build_parser, parse_arguments
+from tests.test_chat import _handle_chat_with_capabilities
 
 
 class _Tty(io.StringIO):
@@ -82,3 +83,65 @@ def test_the_standard_input_is_left_alone_without_a_dash(monkeypatch):
     monkeypatch.setattr("sys.stdin", None)  # toute lecture lèverait une erreur
 
     assert parse_arguments(["-p", "texte"]).prompt == "texte"
+
+
+def test_chat_with_a_prompt_runs_one_headless_turn_instead_of_the_console_loop(
+    tmp_path, monkeypatch
+):
+    received = {}
+
+    def fake_run_headless(model, workspace, instructions, model_name, prompt, **kwargs):
+        received.update(model_name=model_name, prompt=prompt, **kwargs)
+        return 3
+
+    def forbidden_run_chat(*args, **kwargs):
+        raise AssertionError("la boucle console ne doit pas démarrer")
+
+    monkeypatch.setattr("iacli.cli.run_headless", fake_run_headless, raising=False)
+
+    result = _handle_chat_with_capabilities(
+        tmp_path, monkeypatch, {"tools"}, prompt="Explique ce fichier"
+    )
+
+    assert result == 3
+    assert received["prompt"] == "Explique ce fichier"
+    assert received["model_name"] == "coder:latest"
+    assert received["context_limit"] == 18000
+
+
+def test_run_headless_prints_only_the_answer_on_the_standard_output(tmp_path, capsys):
+    from iacli.cli import run_headless
+    from tests.fakes import FakeChatModel
+
+    code = run_headless(
+        FakeChatModel(),
+        tmp_path,
+        "",
+        "fake-model",
+        "Bonjour",
+        tools_factory=lambda *args, **kwargs: [],
+        context_limit=18000,
+    )
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "Réponse 1" + chr(10)
+    assert "fake-model" in captured.err
+
+
+def test_main_returns_the_exit_code_of_the_handler(monkeypatch):
+    from iacli import cli
+
+    monkeypatch.setattr(cli, "handle_chat", lambda args: 7)
+    monkeypatch.setattr("sys.argv", ["iacli", "-p", "salut"])
+
+    assert cli.main() == 7
+
+
+def test_main_returns_zero_when_the_handler_returns_nothing(monkeypatch):
+    from iacli import cli
+
+    monkeypatch.setattr(cli, "handle_chat", lambda args: None)
+    monkeypatch.setattr("sys.argv", ["iacli", "chat"])
+
+    assert cli.main() == 0
