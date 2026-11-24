@@ -13,7 +13,7 @@ taille interrogent le registre Ollama.
 - [Prérequis](#prérequis)
 - [Installation](#installation)
 - [Démarrage rapide](#démarrage-rapide)
-- [Utiliser le chat](#utiliser-le-chat)
+- [Utiliser le chat](#utiliser-le-chat) (dont le [mode non interactif](#mode-non-interactif--p))
 - [Configuration](#configuration)
 - [Que fait `iacli init` ?](#que-fait-iacli-init-)
 - [Limites et sécurité](#limites-et-sécurité)
@@ -215,6 +215,52 @@ Détails de fonctionnement :
 
 `iacli --model qwen3:8b` (ou `iacli chat --model qwen3:8b`) utilise ce modèle pour ce lancement seulement : `config.toml` n'est pas modifié. Le modèle doit être installé (`ollama pull`) et gérer les outils, comme le modèle par défaut. `--model` n'est pas accepté avec `iacli init`.
 
+### Mode non interactif (`-p`)
+
+`iacli -p "texte"` (ou `iacli chat -p "texte"`) traite une demande **en un seul tour, sans interface**, puis quitte. C'est fait pour les scripts, les tâches planifiées et les tests : rien n'est demandé à l'utilisateur.
+
+```bash
+iacli -p "Explique le fichier src/iacli/cli.py"
+iacli -p "Résume ce dépôt" --model qwen3:8b > resume.txt
+cat demande.txt | iacli -p -          # « - » : le texte est lu sur l'entrée standard
+```
+
+**Flux de sortie**
+
+| Flux | Contenu |
+|---|---|
+| sortie standard | uniquement la **réponse finale**, en texte brut (ni couleur, ni markdown rendu, ni indicateur animé) |
+| sortie d'erreur | tout le reste : chargement, appels d'outils, durées, occupation du contexte, avertissements, erreurs |
+
+Ainsi `iacli -p "…" > resultat.txt` ou `iacli -p "…" | autre-commande` ne reçoit que la réponse. Quand une sortie est redirigée, elle est écrite en **UTF-8** (sous Windows, Python utiliserait sinon cp1252). Les caractères de contrôle sont neutralisés comme dans le chat.
+
+**Codes de sortie**
+
+| Code | Signification |
+|---|---|
+| 0 | une réponse a été produite (y compris quand une action a été refusée : la sortie d'erreur le dit) |
+| 1 | erreur (configuration illisible, modèle absent, échec du tour) ou réponse vide du modèle |
+| 2 | arguments invalides (texte vide, `-p` avec `--tui` ou `init`, `-p -` sur un terminal sans redirection, `--allow-*` sans `-p`) |
+| 130 | interruption (Ctrl+C) |
+
+**Écritures et commandes : refusées par défaut.** Personne ne peut confirmer une action : `write_file`, `edit_file` et `run_shell` sont donc **refusés**, et le modèle est informé de la cause (il vous indique l'option à ajouter). La lecture, la liste et la recherche restent permises, dans le dossier courant. Pour autoriser, deux options **séparées** :
+
+| Option | Autorise |
+|---|---|
+| `--allow-write` | `write_file` et `edit_file` |
+| `--allow-shell` | `run_shell` |
+
+Chaque action acceptée est écrite **en entier** sur la sortie d'erreur (le diff, ou la commande et son dossier), pour garder une trace de ce qui a été fait.
+
+> **Attention.** `--allow-shell` retire le dernier garde-fou : `run_shell` n'est pas isolé (voir [Limites et sécurité](#limites-et-sécurité)). Un texte caché dans un fichier du dépôt peut pousser le modèle à exécuter une commande **sans que personne ne la voie**. Utilisez ces options dans un dossier ou un conteneur jetable, jamais sur un dépôt que vous ne maîtrisez pas. `--allow-write` peut aussi détruire du travail non versionné.
+
+**À savoir**
+
+- `IACLI.md` est chargé comme en mode interactif. Pour des résultats **reproductibles** (comparer deux modèles), utilisez un dossier de configuration dédié : `iacli --config-dir ./config-test -p "…"`.
+- Les slash-commands se comportent comme dans le chat (`-p "/help"` écrit l'aide sur la sortie standard).
+- Il n'y a pas de délai maximal intégré : l'annulation est coopérative et ne coupe pas un appel au modèle en cours. Pour borner la durée, utilisez l'extérieur, par exemple `timeout 300 iacli -p "…"`. Sur un processeur sans carte graphique, un tour peut durer plusieurs minutes.
+- `-p` n'est pas accepté avec `--tui` ni avec `iacli init`.
+
 ## Configuration
 
 Les fichiers se trouvent par défaut dans `~/.config/iacli/` (aussi sous Windows : `C:\Users\<vous>\.config\iacli\`).
@@ -304,6 +350,7 @@ produisent un avertissement, pas une erreur fatale.
   compte peut atteindre. Lisez attentivement chaque commande avant de confirmer.
 - Le modèle est local, mais ses réponses peuvent être fausses : relisez les diffs avant d'accepter une modification.
 - Seuls les fichiers texte UTF-8 sont lus et modifiés.
+- En **mode non interactif** (`-p`), les écritures et les commandes shell sont refusées par défaut ; `--allow-write` et `--allow-shell` les acceptent sans qu'aucun humain ne relise l'action. Un texte caché dans un fichier du dépôt peut alors piloter le modèle : réservez-les à des dossiers jetables (voir [Mode non interactif](#mode-non-interactif--p)).
 - Les caractères de contrôle (séquences d'échappement, retour chariot…) et les caractères invisibles ou d'inversion du sens d'écriture (catégorie Unicode « format », texte caché dans le bloc « tag »…) présents dans une réponse, un diff, un chemin ou une
   commande sont affichés sous forme visible (`\x1b`) et ne peuvent pas piloter votre terminal.
 
@@ -318,6 +365,8 @@ produisent un avertissement, pas une erreur fatale.
 | `Erreur : <urlopen error …>` (chat) ou `Ollama n'est pas accessible` (init) | Démarrez Ollama et vérifiez `base_url` dans `config.toml`. |
 | `Limite de 25 exécutions d'outils atteinte.`                  | Le modèle boucle sur ses outils : reformulez ou précisez la demande.              |
 | `Le modèle a renvoyé une réponse vide.`                       | Reformulez la demande ; essayez un modèle plus capable.                           |
+| `-p - exige une entrée redirigée` | `-p -` lit l'entrée standard : redirigez-la (`cat fichier \| iacli -p -`) ou passez le texte directement. |
+| `--allow-write exige -p` (ou `--allow-shell`) | Ces options n'ont de sens qu'en mode non interactif ; sinon les confirmations sont interactives. |
 
 ## Développement
 
