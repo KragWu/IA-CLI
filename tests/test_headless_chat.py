@@ -1,0 +1,162 @@
+"""Presenter du mode non interactif (ADR 0018, étape 3) : la réponse seule sur la sortie
+standard, tout le reste sur la sortie d'erreur, aucun ANSI, une politique de confirmation."""
+
+from pathlib import Path
+
+import pytest
+from langchain_core.messages import AIMessage
+
+from iacli.adapters.headless_chat import HeadlessPresenter
+from iacli.domain.commands import COMMANDS
+from iacli.services.chat import ChatSession
+from tests.fakes import FakeChatModel
+
+
+def _presenter():
+    out, err = [], []
+    return HeadlessPresenter(output_fn=out.append, error_fn=err.append), out, err
+
+
+def test_the_response_goes_to_the_standard_output_alone():
+    presenter, out, err = _presenter()
+
+    presenter.show_response("Voici la réponse")
+
+    assert out == ["Voici la réponse"]
+    assert err == []
+
+
+def test_a_response_cannot_drive_the_terminal():
+    presenter, out, _ = _presenter()
+
+    presenter.show_response("ok\x1b[31m rouge \u202e inversé")
+
+    assert chr(27) not in out[0]
+    assert r"\x1b" in out[0]
+    assert chr(0x202E) not in out[0]
+
+
+def test_everything_else_goes_to_the_error_output():
+    presenter, out, err = _presenter()
+
+    presenter.start(Path("/projet"), "qwen3:8b")
+    presenter.start_progress()
+    presenter.update_progress("Appel des outils : read_file")
+    presenter.show_tool_call("read_file", {"path": "a.txt"})
+    presenter.show_tool_result("read_file")
+    presenter.show_action_timing("read_file", 0.5)
+    presenter.show_total_duration(2.0)
+    presenter.show_context_usage(14400, 18000)
+    presenter.show_context_warning(14400, 18000)
+    presenter.show_notice("Historique effacé")
+    presenter.stop_progress()
+
+    assert out == []
+    text = "\n".join(err)
+    assert "qwen3:8b" in text
+    assert 'read_file({"path": "a.txt"})' in text
+    assert "80 %" in text
+    assert "Historique effacé" in text
+
+
+def test_the_help_is_a_result_so_it_goes_to_the_standard_output():
+    presenter, out, err = _presenter()
+
+    presenter.show_help(COMMANDS)
+
+    assert any("/help" in line for line in out)
+    assert err == []
+
+
+def test_an_error_goes_to_the_error_output_and_is_remembered():
+    presenter, out, err = _presenter()
+
+    presenter.show_error("Ollama est injoignable")
+
+    assert out == []
+    assert "Ollama est injoignable" in err[0]
+    assert presenter.finish() == 1
+
+
+def test_writes_and_shell_commands_are_refused_and_explained():
+    presenter, out, err = _presenter()
+
+    assert presenter.confirm_file_write("a.txt", "+texte") is False
+    assert presenter.confirm_shell_command("rm -rf x", Path("/projet")) is False
+
+    assert out == []
+    text = "\n".join(err)
+    assert "a.txt" in text
+    assert "rm -rf x" in text
+    assert "refus" in text.lower()
+
+
+def test_a_successful_turn_exits_with_zero():
+    presenter, _, _ = _presenter()
+
+    presenter.start_progress()
+    presenter.show_response("Réponse")
+
+    assert presenter.finish() == 0
+
+
+def test_a_turn_without_any_response_is_an_error_exit():
+    presenter, _, err = _presenter()
+
+    presenter.start_progress()
+    presenter.show_response("   ")
+
+    assert presenter.finish() == 1
+    assert any("réponse vide" in line for line in err)
+
+
+def test_a_slash_command_without_a_turn_exits_with_zero():
+    presenter, _, _ = _presenter()
+
+    presenter.show_notice("Historique effacé")
+
+    assert presenter.finish() == 0
+
+
+def test_a_cancelled_turn_exits_with_130():
+    presenter, _, _ = _presenter()
+
+    presenter.start_progress()
+    presenter.show_cancelled()
+
+    assert presenter.finish() == 130
+
+
+def test_a_real_session_prints_only_the_answer_on_the_standard_output(tmp_path):
+    presenter, out, _ = _presenter()
+    model = FakeChatModel([AIMessage(content="La réponse finale")])
+    session = ChatSession(
+        model,
+        tmp_path,
+        "",
+        "fake-model",
+        presenter=presenter,
+        tools_factory=lambda *args, **kwargs: [],
+        context_limit=18000,
+    )
+
+    session.handle("Bonjour")
+
+    assert out == ["La réponse finale"]
+    assert presenter.finish() == 0
+
+
+@pytest.mark.parametrize("slash", ["/help", "/context"])
+def test_slash_commands_work_as_in_the_interactive_mode(tmp_path, slash):
+    presenter, _, _ = _presenter()
+    session = ChatSession(
+        FakeChatModel(),
+        tmp_path,
+        "",
+        "fake-model",
+        presenter=presenter,
+        tools_factory=lambda *args, **kwargs: [],
+    )
+
+    assert session.handle(slash) is True
+    assert presenter.finish() == 0
