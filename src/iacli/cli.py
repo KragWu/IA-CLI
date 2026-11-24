@@ -246,6 +246,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Modèle Ollama de ce lancement (remplace celui de config.toml)",
     )
+    parser.add_argument(
+        "-p",
+        "--prompt",
+        default=None,
+        help="Texte à traiter en un seul tour, sans interface (- : entrée standard)",
+    )
     commands = parser.add_subparsers(dest="command")
 
     init_parser = commands.add_parser(
@@ -280,13 +286,31 @@ def build_parser() -> argparse.ArgumentParser:
         default=argparse.SUPPRESS,
         help="Modèle Ollama de ce lancement (remplace celui de config.toml)",
     )
+    chat_parser.add_argument(
+        "-p",
+        "--prompt",
+        default=argparse.SUPPRESS,
+        help="Texte à traiter en un seul tour, sans interface (- : entrée standard)",
+    )
     chat_parser.set_defaults(func=handle_chat)
 
     return parser
 
 
+def _read_prompt(parser: argparse.ArgumentParser, prompt: str) -> str:
+    """Texte de `-p` : lu sur l'entrée standard si c'est « - », erreur d'arguments s'il est vide."""
+    if prompt == "-":
+        if sys.stdin is None or sys.stdin.isatty():
+            parser.error("-p - exige une entrée redirigée (tube ou fichier).")
+        prompt = sys.stdin.read()
+    prompt = prompt.strip()
+    if not prompt:
+        parser.error("le texte de -p est vide.")
+    return prompt
+
+
 def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
-    """Analyse la ligne de commande ; `--tui` n'a de sens que pour la conversation."""
+    """Analyse la ligne de commande ; `--tui`, `--model` et `-p` n'ont de sens que pour la conversation."""
     parser = build_parser()
     args = parser.parse_args(argv)
     if args.command == "init" and args.tui:
@@ -295,6 +319,12 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error(
             "--model ne s'applique qu'à la conversation (iacli ou iacli chat)."
         )
+    if args.prompt is not None:
+        if args.command == "init":
+            parser.error("-p ne s'applique qu'à la conversation (iacli ou iacli chat).")
+        if args.tui:
+            parser.error("-p et --tui sont incompatibles : -p n'a pas d'interface.")
+        args.prompt = _read_prompt(parser, args.prompt)
     return args
 
 

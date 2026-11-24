@@ -1,0 +1,84 @@
+"""Option `-p/--prompt` : un seul tour sans interface (ADR 0018, étape 2)."""
+
+import io
+
+import pytest
+
+from iacli.cli import build_parser, parse_arguments
+
+
+class _Tty(io.StringIO):
+    def isatty(self):
+        return True
+
+
+def test_the_prompt_option_is_accepted_by_iacli_and_by_chat():
+    parser = build_parser()
+
+    assert (
+        parser.parse_args(["-p", "Explique ce fichier"]).prompt == "Explique ce fichier"
+    )
+    assert parser.parse_args(["--prompt", "salut"]).prompt == "salut"
+    assert parser.parse_args(["chat", "-p", "salut"]).prompt == "salut"
+
+
+def test_there_is_no_prompt_by_default():
+    assert build_parser().parse_args([]).prompt is None
+    assert build_parser().parse_args(["chat"]).prompt is None
+
+
+def test_the_prompt_option_is_refused_with_init(capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        parse_arguments(["-p", "salut", "init"])
+
+    assert exit_info.value.code == 2
+    assert "-p" in capsys.readouterr().err
+
+
+def test_the_prompt_option_is_refused_with_the_textual_interface(capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        parse_arguments(["--tui", "-p", "salut"])
+
+    assert exit_info.value.code == 2
+    assert "--tui" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("empty", ["", "   ", "\n"])
+def test_an_empty_prompt_is_an_argument_error(empty, capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        parse_arguments(["-p", empty])
+
+    assert exit_info.value.code == 2
+    assert "vide" in capsys.readouterr().err
+
+
+def test_a_dash_reads_the_prompt_from_the_standard_input(monkeypatch):
+    monkeypatch.setattr("sys.stdin", io.StringIO("Résume ce dépôt\n"))
+
+    assert parse_arguments(["-p", "-"]).prompt == "Résume ce dépôt"
+
+
+def test_a_dash_on_a_terminal_is_refused_instead_of_waiting(monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", _Tty(""))
+
+    with pytest.raises(SystemExit) as exit_info:
+        parse_arguments(["-p", "-"])
+
+    assert exit_info.value.code == 2
+    assert "redirigée" in capsys.readouterr().err
+
+
+def test_a_dash_with_an_empty_input_is_an_argument_error(monkeypatch, capsys):
+    monkeypatch.setattr("sys.stdin", io.StringIO("  \n"))
+
+    with pytest.raises(SystemExit) as exit_info:
+        parse_arguments(["-p", "-"])
+
+    assert exit_info.value.code == 2
+    assert "vide" in capsys.readouterr().err
+
+
+def test_the_standard_input_is_left_alone_without_a_dash(monkeypatch):
+    monkeypatch.setattr("sys.stdin", None)  # toute lecture lèverait une erreur
+
+    assert parse_arguments(["-p", "texte"]).prompt == "texte"
