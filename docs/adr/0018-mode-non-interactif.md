@@ -1,7 +1,7 @@
 # 0018. Mode non interactif : `iacli -p "…"`
 
-- **Statut** : **proposé** (rien n'est implémenté)
-- **Date** : 2026-11-23
+- **Statut** : **accepté dans son principe** le 2026-11-24 (rien n'est implémenté ; questions restantes en bas)
+- **Date** : 2026-11-23, décisions du 2026-11-24
 - **Sources** : ticket #2 (parser d'arguments et mode non interactif), ticket #8 (modes Plan / Interactive / Auto), ADR [0002](0002-architecture-hexagonale-et-import-linter.md), [0005](0005-confinement-et-confirmation-des-outils.md), [0010](0010-annulation-cooperative-d-un-tour.md), [0017](0017-benchmark-de-modeles.md), `services/ports.py` (`ChatPresenter`, `ToolsFactory`), `services/chat.py` (`ChatSession.handle`), `cli.py`
 
 ## Contexte
@@ -92,14 +92,39 @@ Cette politique est le **premier jalon** du ticket #8 : le mode par défaut de `
   - le code de sortie dépend de l'état d'un adaptateur, ce qui est un peu moins direct qu'une exception : il faut le tester explicitement.
   - un tour non interactif sur CPU peut durer plusieurs minutes : pas de délai maximal global dans cette première version.
 
-## Questions ouvertes
+## Décisions du 2026-11-24
 
-1. **Slash-commands avec `-p`** : `-p "/clear"` n'a pas de sens. Faut-il traiter le texte toujours comme un message, ou garder l'analyse actuelle (donc une erreur « commande inconnue » possible pour un texte commençant par `/`) ?
-2. **Action refusée = succès ou échec ?** Proposition : code 0 avec une ligne sur la sortie d'erreur, car le modèle a pu répondre malgré tout. Un script qui veut être strict aurait besoin d'une option ou d'un code dédié.
-3. **Format de sortie** : ajouter `--output-format json` (réponse, appels d'outils, durées, tokens) pour le benchmark et les scripts ? À décider avec l'ADR 0017.
-4. **Lecture de l'entrée standard** (`-p -`) : à garder dans la première version ou à reporter ?
-5. **Délai maximal** (`--timeout`) pour un script qui ne doit pas attendre indéfiniment un modèle lent.
-6. **`IACLI.md` global** : chargé comme en mode interactif (proposition), mais faut-il un moyen de l'ignorer pour des mesures reproductibles ?
+| # | Question | Décision |
+|---|---|---|
+| 1 | Slash-commands avec `-p` | **On garde l'analyse actuelle** (`parse_input`) : un seul traitement pour tous les modes, pas de chemin spécial à maintenir. Conséquence assumée : `-p "/clear"` est valide mais sans intérêt, et un texte commençant par `/` peut donner « commande inconnue ». |
+| 2 | Action refusée | **Code 0** et une ligne sur la sortie d'erreur. |
+| 3 | `--output-format json` | **Accepté si utile au benchmark** : à concevoir avec l'ADR 0017, en dernière étape (voir le plan). |
+| 4 | Lecture de l'entrée standard (`-p -`) | **Dans la première version.** |
+| 5 | `--timeout` | **À reporter** (voir ci-dessous) : à décider avec le benchmark. |
+
+### Pourquoi reporter `--timeout`
+
+L'annulation est **coopérative** (ADR 0010) : elle n'est vérifiée qu'entre deux étapes du graphe. Un appel au modèle ou une commande shell en cours n'est pas coupé de force. Un `--timeout` interne ne pourrait donc pas tenir sa promesse : sur un modèle lent (5 min par tour sur CPU), il ne s'appliquerait qu'après la fin de l'appel. Pour un script, la bonne limite est celle de l'extérieur (`timeout 300 iacli -p …`), qui tue le processus. Le benchmark fera de même avec son propre processus fils.
+
+## Questions encore ouvertes
+
+1. **`IACLI.md` global et reproductibilité** : à trancher, voir l'explication ci-dessous.
+2. **Texte vide** (`-p ""`, ou `-p -` avec une entrée vide) : proposition, erreur d'arguments (code 2) avec un message clair.
+3. **`-p -` sur un terminal** (rien n'est redirigé) : proposition, erreur immédiate plutôt qu'une attente silencieuse de la saisie.
+4. **Sortie des slash-commands** : proposition, `/help` écrit sur la sortie standard (c'est son résultat), les notices (`Historique effacé`) sur la sortie d'erreur.
+5. **Réponse vide du modèle** : code 0 avec une sortie standard vide, ou code 1 ? Proposition : code 1 avec « réponse vide » sur la sortie d'erreur, car un script qui attend un texte ne peut pas distinguer un silence d'un succès.
+6. **Verbosité de la sortie d'erreur** : faut-il une option `--quiet` pour ne garder que les erreurs ? À reporter tant qu'aucun besoin réel n'apparaît.
+
+### `IACLI.md` global : en quoi cela touche la reproductibilité
+
+`handle_chat` lit `~/.config/iacli/IACLI.md` et l'**injecte dans le contexte** de chaque session. Ce fichier est personnel et modifiable. Deux conséquences quand on compare des exécutions :
+
+- **Comportement différent** : deux personnes (ou deux machines) avec des `IACLI.md` différents donnent au même modèle des consignes différentes, donc des résultats différents pour la même demande. La même personne qui modifie son fichier entre deux essais change aussi l'expérience sans le savoir.
+- **Contexte consommé** : le fichier occupe des tokens de `num_ctx` avant même le premier message. Le pourcentage de contexte affiché, et le moment où l'avertissement de 80 % se déclenche, dépendent de sa taille.
+
+Pour un usage normal de `-p`, charger ce fichier est **voulu** : l'utilisateur veut que ses consignes s'appliquent. Le problème ne concerne que les **mesures comparables** (le benchmark).
+
+Il n'y a pas besoin d'une nouvelle option : `--config-dir` existe déjà et `IACLI.md` est lu dans ce dossier. Le benchmark peut donc lancer chaque exécution avec un `--config-dir` jetable contenant un `IACLI.md` connu (ou vide), et l'indiquer dans le rapport. **Proposition : ne rien ajouter pour l'instant**, et traiter ce point dans l'ADR du benchmark.
 
 ## Plan de réalisation (TDD, un commit par étape)
 
@@ -109,3 +134,4 @@ Cette politique est le **premier jalon** du ticket #8 : le mode par défaut de `
 4. Politique de confirmation : refus par défaut, `--allow-write`, `--allow-shell`, journalisation.
 5. Codes de sortie (0, 1, 130) depuis l'état de l'adaptateur.
 6. README et `CLAUDE.md` : section dédiée, avec l'avertissement de sécurité.
+7. (avec le benchmark) `--output-format json` : réponse, appels d'outils, durées, tokens.
