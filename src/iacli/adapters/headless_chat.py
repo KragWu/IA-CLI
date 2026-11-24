@@ -13,6 +13,17 @@ from iacli.domain.commands import SlashCommand
 from iacli.domain.status import context_percent, format_duration, format_tokens
 from iacli.domain.text import neutralize_control_characters as safe
 
+# Messages renvoyés au modèle quand une action est refusée faute d'option : sans cause, il
+# invente une explication (essai réel : « le fichier existe déjà »).
+WRITE_REFUSAL = (
+    "Modification refusée (mode non interactif, sans --allow-write ; "
+    "l'utilisateur doit relancer avec cette option)"
+)
+SHELL_REFUSAL = (
+    "Exécution de la commande refusée (mode non interactif, sans --allow-shell ; "
+    "l'utilisateur doit relancer avec cette option)."
+)
+
 EXIT_SUCCESS = 0
 EXIT_ERROR = 1
 EXIT_INTERRUPTED = 130

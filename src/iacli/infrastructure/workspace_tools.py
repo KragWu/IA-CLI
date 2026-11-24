@@ -280,6 +280,8 @@ def create_workspace_tools(
     confirm_shell_command: Callable[[str, Path], bool],
     on_action_timing: Callable[[str, float], None] | None = None,
     default_newline: str = "\n",
+    write_refusal: str = "Modification refusée par l'utilisateur",
+    shell_refusal: str = "Exécution de la commande refusée par l'utilisateur.",
 ) -> list[BaseTool]:
     """Crée les six outils (`read_file`, `list_files`, `search_files`, `write_file`,
     `edit_file`, `run_shell`).
@@ -291,6 +293,11 @@ def create_workspace_tools(
     `default_newline` (`"\\n"` ou `"\\r\\n"`) est la fin de ligne des nouveaux fichiers, et
     de ceux dont les fins de ligne ne permettent pas de trancher (vides, sans fin de
     ligne, autant de CRLF que de LF). Un fichier existant garde sa fin de ligne majoritaire.
+
+    `write_refusal` (suivi de « : chemin ») et `shell_refusal` sont les messages renvoyés au
+    modèle quand une écriture ou une commande est refusée. Par défaut, c'est l'utilisateur
+    qui a refusé ; le mode non interactif en donne la vraie cause, sinon le modèle
+    l'invente (« le fichier existe déjà »).
     """
     if default_newline not in ("\n", "\r\n"):
         raise ValueError(
@@ -513,7 +520,7 @@ def create_workspace_tools(
                 "modifications plus petites."
             )
         if not confirm_file_write(relative_path, warning + diff):
-            return f"Modification refusée par l'utilisateur : {relative_path}"
+            return f"{write_refusal} : {relative_path}"
         if _file_digest(file_path) != original.digest:
             # Le fichier a été créé, modifié ou supprimé pendant la confirmation :
             # l'écrire effacerait ce changement sans que l'utilisateur l'ait vu.
@@ -599,7 +606,7 @@ def create_workspace_tools(
         if not command.strip():
             raise ValueError("La commande shell ne peut pas être vide.")
         if not confirm_shell_command(command, root):
-            return "Exécution de la commande refusée par l'utilisateur."
+            return shell_refusal
         process = subprocess.Popen(
             command,
             shell=True,

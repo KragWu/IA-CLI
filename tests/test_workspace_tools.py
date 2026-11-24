@@ -1201,3 +1201,46 @@ def test_run_shell_timeout_keeps_stderr_and_marks_truncation(tmp_path, monkeypat
     assert "Traceback: boom" in result
     assert "[sortie tronquée]" in result
     assert len(result) <= workspace_tools.MAX_TOOL_OUTPUT_CHARS
+
+
+def _tools_with_refusals(tmp_path):
+    return {
+        item.name: item
+        for item in create_workspace_tools(
+            tmp_path,
+            lambda _path, _diff: False,
+            lambda _command, _cwd: False,
+            write_refusal="Écriture refusée : ELLE EST INTERDITE ICI",
+            shell_refusal="Commande refusée : ELLE EST INTERDITE ICI",
+        )
+    }
+
+
+def test_a_custom_refusal_message_is_returned_for_write_file(tmp_path):
+    tools = _tools_with_refusals(tmp_path)
+
+    result = tools["write_file"].invoke({"path": "a.txt", "content": "x"})
+
+    assert result == "Écriture refusée : ELLE EST INTERDITE ICI : a.txt"
+    assert not (tmp_path / "a.txt").exists()
+
+
+def test_a_custom_refusal_message_is_returned_for_edit_file(tmp_path):
+    (tmp_path / "a.txt").write_text("ancien", encoding="utf-8")
+    tools = _tools_with_refusals(tmp_path)
+
+    result = tools["edit_file"].invoke(
+        {"path": "a.txt", "old_string": "ancien", "new_string": "nouveau"}
+    )
+
+    assert result == "Écriture refusée : ELLE EST INTERDITE ICI : a.txt"
+    assert (tmp_path / "a.txt").read_text(encoding="utf-8") == "ancien"
+
+
+def test_a_custom_refusal_message_is_returned_for_run_shell(tmp_path):
+    tools = _tools_with_refusals(tmp_path)
+
+    assert (
+        tools["run_shell"].invoke({"command": "echo x"})
+        == "Commande refusée : ELLE EST INTERDITE ICI"
+    )
