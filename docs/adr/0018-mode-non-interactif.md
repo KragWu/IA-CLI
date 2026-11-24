@@ -1,6 +1,6 @@
 # 0018. Mode non interactif : `iacli -p "…"`
 
-- **Statut** : **accepté dans son principe** le 2026-11-24 (rien n'est implémenté ; questions restantes en bas)
+- **Statut** : **accepté** le 2026-11-24 (implémentation en cours, voir le plan)
 - **Date** : 2026-11-23, décisions du 2026-11-24
 - **Sources** : ticket #2 (parser d'arguments et mode non interactif), ticket #8 (modes Plan / Interactive / Auto), ADR [0002](0002-architecture-hexagonale-et-import-linter.md), [0005](0005-confinement-et-confirmation-des-outils.md), [0010](0010-annulation-cooperative-d-un-tour.md), [0017](0017-benchmark-de-modeles.md), `services/ports.py` (`ChatPresenter`, `ToolsFactory`), `services/chat.py` (`ChatSession.handle`), `cli.py`
 
@@ -106,16 +106,18 @@ Cette politique est le **premier jalon** du ticket #8 : le mode par défaut de `
 
 L'annulation est **coopérative** (ADR 0010) : elle n'est vérifiée qu'entre deux étapes du graphe. Un appel au modèle ou une commande shell en cours n'est pas coupé de force. Un `--timeout` interne ne pourrait donc pas tenir sa promesse : sur un modèle lent (5 min par tour sur CPU), il ne s'appliquerait qu'après la fin de l'appel. Pour un script, la bonne limite est celle de l'extérieur (`timeout 300 iacli -p …`), qui tue le processus. Le benchmark fera de même avec son propre processus fils.
 
-## Questions encore ouvertes
+## Précisions validées le 2026-11-24
 
-1. **`IACLI.md` global et reproductibilité** : à trancher, voir l'explication ci-dessous.
-2. **Texte vide** (`-p ""`, ou `-p -` avec une entrée vide) : proposition, erreur d'arguments (code 2) avec un message clair.
-3. **`-p -` sur un terminal** (rien n'est redirigé) : proposition, erreur immédiate plutôt qu'une attente silencieuse de la saisie.
-4. **Sortie des slash-commands** : proposition, `/help` écrit sur la sortie standard (c'est son résultat), les notices (`Historique effacé`) sur la sortie d'erreur.
-5. **Réponse vide du modèle** : code 0 avec une sortie standard vide, ou code 1 ? Proposition : code 1 avec « réponse vide » sur la sortie d'erreur, car un script qui attend un texte ne peut pas distinguer un silence d'un succès.
-6. **Verbosité de la sortie d'erreur** : faut-il une option `--quiet` pour ne garder que les erreurs ? À reporter tant qu'aucun besoin réel n'apparaît.
+| # | Sujet | Décision |
+|---|---|---|
+| 1 | `IACLI.md` global | **Aucune option ajoutée.** Chargé comme en mode interactif ; le benchmark isolera ses mesures avec un `--config-dir` jetable (voir ci-dessous). |
+| 2 | Texte vide (`-p ""`, `-p -` avec entrée vide) | Erreur d'arguments, **code 2**, message clair. |
+| 3 | `-p -` sur un terminal sans redirection | **Erreur immédiate**, pas d'attente silencieuse. |
+| 4 | Sortie des slash-commands | `/help` sur la **sortie standard** (c'est son résultat) ; notices sur la **sortie d'erreur**. |
+| 5 | Réponse vide du modèle | **Code 1**, avec « réponse vide » sur la sortie d'erreur. |
+| 6 | `--quiet` | **Reporté** tant qu'aucun besoin réel n'apparaît. |
 
-### `IACLI.md` global : en quoi cela touche la reproductibilité
+### `IACLI.md` global : pourquoi il n'y a pas d'option
 
 `handle_chat` lit `~/.config/iacli/IACLI.md` et l'**injecte dans le contexte** de chaque session. Ce fichier est personnel et modifiable. Deux conséquences quand on compare des exécutions :
 
