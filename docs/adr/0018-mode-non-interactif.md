@@ -140,3 +140,21 @@ Il n'y a pas besoin d'une nouvelle option : `--config-dir` existe déjà et `IAC
 | 5 | Codes de sortie (0, 1, 130, réponse vide) depuis l'état de l'adaptateur | fait avec l'étape 3 : sans eux, `-p` aurait répondu « succès » à tort |
 | 6 | README et `CLAUDE.md` : section dédiée, avec l'avertissement de sécurité | à faire |
 | 7 | (avec le benchmark) `--output-format json` : réponse, appels d'outils, durées, tokens | à faire |
+
+## Observations des essais réels (2026-11-24, `qwen3:8b`)
+
+Demande : « Crée le fichier `notes.txt` contenant exactement le mot bonjour. », dans un dossier jetable.
+
+| Essai | Résultat |
+|---|---|
+| Sans option | `write_file` appelé puis **refusé** (journal sur la sortie d'erreur), aucun fichier créé, code 0, durée totale 3 min 15 s |
+| Avec `--allow-write` | fichier créé avec exactement `bonjour` (7 octets), diff journalisé en entier sur la sortie d'erreur, code 0, 1 min 15 s |
+
+**Point faible constaté.** Les outils renvoient au modèle « Modification refusée par l'utilisateur : notes.txt », sans en donner la cause. Dans l'essai sans option, le modèle a répondu sur la sortie standard que « le fichier `notes.txt` existe déjà », ce qui est **faux**, et le code de sortie est 0 (décision du 2026-11-24). Un script qui ne lit que la sortie standard est donc trompé ; seule la sortie d'erreur dit la vérité (« Écriture refusée … --allow-write pour l'autoriser »).
+
+Pistes, à trancher (non faites) :
+1. **Message d'outil explicite** en mode non interactif : « refusée : aucune autorisation (mode non interactif) ». Le modèle sait alors pourquoi ; cela demande que le refus transporte une cause (le port `confirm_*` renvoie aujourd'hui un simple booléen).
+2. **Code de sortie dédié** quand une action a été refusée faute d'option, pour qu'un script le détecte. Cela reviendrait sur la décision n° 2 (code 0).
+3. **Ne rien changer** et documenter le risque.
+
+Je recommande la piste 1 : elle corrige la cause (le modèle ne sait pas pourquoi) sans changer l'interface publique.
