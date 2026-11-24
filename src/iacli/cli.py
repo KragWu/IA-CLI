@@ -70,7 +70,8 @@ def handle_chat(args: argparse.Namespace) -> None:
         )
     ollama = OllamaClientFactory().create(configuration.ollama)
     installed_models = ollama.installed_models()
-    model_name = configuration.ollama.default_model
+    # `--model` : modèle de ce lancement, `config.toml` n'est pas modifié.
+    model_name = getattr(args, "model", None) or configuration.ollama.default_model
     if model_name not in installed_models:
         raise RuntimeError(
             f"Le modèle {model_name} n'est pas installé. Lancez d'abord `iacli init`."
@@ -240,6 +241,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=False,
         help="Interface Textual expérimentale (terminal interactif requis)",
     )
+    parser.add_argument(
+        "--model",
+        default=None,
+        help="Modèle Ollama de ce lancement (remplace celui de config.toml)",
+    )
     commands = parser.add_subparsers(dest="command")
 
     init_parser = commands.add_parser(
@@ -269,6 +275,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=argparse.SUPPRESS,
         help="Interface Textual expérimentale (terminal interactif requis)",
     )
+    chat_parser.add_argument(
+        "--model",
+        default=argparse.SUPPRESS,
+        help="Modèle Ollama de ce lancement (remplace celui de config.toml)",
+    )
     chat_parser.set_defaults(func=handle_chat)
 
     return parser
@@ -280,6 +291,10 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     args = parser.parse_args(argv)
     if args.command == "init" and args.tui:
         parser.error("--tui ne s'applique qu'à la conversation (iacli ou iacli chat).")
+    if args.command == "init" and args.model:
+        parser.error(
+            "--model ne s'applique qu'à la conversation (iacli ou iacli chat)."
+        )
     return args
 
 

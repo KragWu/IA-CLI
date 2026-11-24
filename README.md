@@ -211,6 +211,10 @@ Détails de fonctionnement :
   appel au modèle : `contexte> 4 500 / 18 000 tokens (25 %)`. Une alerte s'ajoute à partir de 80 % : au-delà de la
   limite, Ollama peut tronquer les plus anciens messages de la conversation.
 
+### Choisir le modèle pour un lancement
+
+`iacli --model qwen3:8b` (ou `iacli chat --model qwen3:8b`) utilise ce modèle pour ce lancement seulement : `config.toml` n'est pas modifié. Le modèle doit être installé (`ollama pull`) et gérer les outils, comme le modèle par défaut. `--model` n'est pas accepté avec `iacli init`.
+
 ## Configuration
 
 Les fichiers se trouvent par défaut dans `~/.config/iacli/` (aussi sous Windows : `C:\Users\<vous>\.config\iacli\`).
