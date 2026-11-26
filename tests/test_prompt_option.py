@@ -267,3 +267,19 @@ def test_the_interactive_refusal_message_is_unchanged(tmp_path, monkeypatch):
     }
 
     assert "par l'utilisateur" in tools["run_shell"].invoke({"command": "echo x"})
+
+
+class _BinaryStdin(io.TextIOWrapper):
+    """Entrée redirigée dont l'encodage texte n'est pas UTF-8 (cp1252 sous Windows)."""
+
+    def __init__(self, data: bytes):
+        super().__init__(io.BytesIO(data), encoding="cp1252")
+
+    def isatty(self):
+        return False
+
+
+def test_a_redirected_prompt_is_read_as_utf8_whatever_the_locale(monkeypatch):
+    monkeypatch.setattr("sys.stdin", _BinaryStdin("Crée « é »".encode()))
+
+    assert parse_arguments(["-p", "-"]).prompt == "Crée « é »"

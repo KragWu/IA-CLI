@@ -398,7 +398,13 @@ def _read_prompt(parser: argparse.ArgumentParser, prompt: str) -> str:
     if prompt == "-":
         if sys.stdin is None or sys.stdin.isatty():
             parser.error("-p - exige une entrée redirigée (tube ou fichier).")
-        prompt = sys.stdin.read()
+        # En UTF-8 quel que soit l'encodage local : sous Windows, une entrée redirigée
+        # serait lue en cp1252 et « é » arriverait déformé au modèle.
+        buffer = getattr(sys.stdin, "buffer", None)
+        if buffer is None:
+            prompt = sys.stdin.read()
+        else:
+            prompt = buffer.read().decode("utf-8", errors="replace")
     prompt = prompt.strip()
     if not prompt:
         parser.error("le texte de -p est vide.")
