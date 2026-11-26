@@ -3,10 +3,12 @@
 Les services ne connaissent que ces contrats ; `cli.py` branche les implémentations
 concrètes (infrastructure et adapters)."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
+from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
+from iacli.domain.benchmark import RunResult
 from iacli.domain.commands import SlashCommand
 from iacli.domain.config import ConfigurationState, OllamaSettings
 from iacli.domain.events import DownloadProgress, InitializationEvent
@@ -176,3 +178,26 @@ class ToolsFactory(Protocol):
 
 class ConsolePresenter(ChatPresenter, ChatInput, Protocol):
     """Presenter de la boucle console : affiche, demande confirmation et lit la saisie."""
+
+
+class PromptRunner(Protocol):
+    """Exécute une demande en un tour (`iacli -p`) dans `workspace` avec `model`.
+
+    L'implémentation réelle est un processus fils, **tué** au-delà de `timeout` secondes :
+    l'annulation coopérative ne coupe pas un appel au modèle en cours (ADR 0010, 0017)."""
+
+    def run(
+        self, prompt: str, workspace: Path, model: str, timeout: float
+    ) -> RunResult: ...
+
+
+class BenchmarkWorkspaces(Protocol):
+    """Dossiers jetables du benchmark."""
+
+    def create(self, files: Mapping[str, str]) -> AbstractContextManager[Path]:
+        """Crée un dossier contenant `files` (chemin relatif → texte), supprimé en sortie."""
+        ...
+
+    def snapshot(self, workspace: Path) -> dict[str, str]:
+        """Contenu texte des fichiers du dossier, par chemin relatif (séparateur `/`)."""
+        ...
