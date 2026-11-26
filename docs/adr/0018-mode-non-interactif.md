@@ -139,7 +139,7 @@ Il n'y a pas besoin d'une nouvelle option : `--config-dir` existe déjà et `IAC
 | 4 | `--allow-write` et `--allow-shell`, actions acceptées journalisées sur la sortie d'erreur | fait |
 | 5 | Codes de sortie (0, 1, 130, réponse vide) depuis l'état de l'adaptateur | fait avec l'étape 3 : sans eux, `-p` aurait répondu « succès » à tort |
 | 6 | README et `CLAUDE.md` : section dédiée, avec l'avertissement de sécurité | fait |
-| 7 | (avec le benchmark) `--output-format json` : réponse, appels d'outils, durées, tokens | à faire |
+| 7 | (avec le benchmark) `--output-format json` : réponse, appels d'outils, durées, tokens | fait le 2026-11-26 : schéma de l'ADR [0017](0017-benchmark-de-modeles.md), produit par `HeadlessPresenter.finish` ; pas de tokens par seconde (non exposés par le port) |
 
 ## Observations des essais réels (2026-11-24, `qwen3:8b`)
 

@@ -94,7 +94,7 @@ Sur la sortie standard, **un seul objet JSON** remplace le texte brut (la sortie
 }
 ```
 
-Les valeurs viennent toutes d'événements que le presenter reçoit déjà. Un champ absent signifie « non mesuré » (par exemple `context` quand Ollama ne renvoie rien). Les arguments sont **tronqués** (la valeur d'un `content` peut peser des mégaoctets) et neutralisés comme tout texte affiché.
+Les valeurs viennent toutes d'événements que le presenter reçoit déjà. Un champ à `null` signifie « non mesuré » (par exemple `context` quand Ollama ne renvoie rien). Les arguments sont **tronqués** (la valeur d'un `content` peut peser des mégaoctets) et neutralisés comme tout texte affiché.
 
 ### Scénarios de la première version
 
@@ -103,11 +103,13 @@ D'après l'[analyse](../analyses/2026-11-23-benchmark-de-modeles.md) : **S1** cr
 ## Conditions pour passer à « accepté »
 
 1. Valider la liste de scénarios et de métriques de l'[analyse](../analyses/2026-11-23-benchmark-de-modeles.md).
-2. ~~Réaliser le mode non interactif~~ : fait (ADR [0018](0018-mode-non-interactif.md)), sauf `--output-format json` (étape 7).
+2. ~~Réaliser le mode non interactif~~ : fait (ADR [0018](0018-mode-non-interactif.md)), `--output-format json` compris (2026-11-26).
 3. Prototyper un seul scénario de bout en bout avec un faux exécuteur, en TDD.
-4. Trancher les questions ouvertes de l'analyse (voir ci-dessous).
+4. ~~Trancher les questions ouvertes de l'analyse~~ : fait le 2026-11-26 (voir ci-dessous).
 
 ## Décisions à prendre
+
+**Tranché le 2026-11-26** : l'utilisateur a accepté les huit recommandations telles quelles.
 
 | # | Question | Recommandation |
 |---|---|---|

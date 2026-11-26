@@ -2,13 +2,19 @@
 
 La **réponse seule** va sur la sortie standard (un tube ou une redirection ne reçoit rien
 d'autre) ; tout le reste (appels d'outils, durées, contexte, avertissements, erreurs) va sur
-la sortie d'erreur. Aucun indicateur animé, aucun rendu markdown, aucune couleur."""
+la sortie d'erreur. Aucun indicateur animé, aucun rendu markdown, aucune couleur.
+
+Avec `output_format="json"`, la sortie standard reçoit à la place **un seul objet JSON**
+(réponse, durées, appels d'outils, refus, contexte, erreur, code de sortie), écrit par
+`finish` : c'est ce que lit le benchmark (ADR 0017). La sortie d'erreur ne change pas."""
 
 import json
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Literal
 
+from iacli import __version__
 from iacli.domain.commands import SlashCommand
 from iacli.domain.status import context_percent, format_duration, format_tokens
 from iacli.domain.text import neutralize_control_characters as safe
@@ -27,6 +33,25 @@ SHELL_REFUSAL = (
 EXIT_SUCCESS = 0
 EXIT_ERROR = 1
 EXIT_INTERRUPTED = 130
+
+OutputFormat = Literal["text", "json"]
+
+# Une valeur d'argument (le `content` d'un `write_file`) peut peser des mégaoctets : le
+# rapport JSON n'en garde que le début.
+MAX_ARGUMENT_LENGTH = 200
+MODEL_ACTION = "modèle"
+EMPTY_RESPONSE = "réponse vide du modèle."
+
+
+def _truncate_arguments(arguments: dict[str, object]) -> dict[str, object]:
+    truncated: dict[str, object] = {}
+    for key, value in arguments.items():
+        if isinstance(value, str) and len(value) > MAX_ARGUMENT_LENGTH:
+            value = (
+                value[:MAX_ARGUMENT_LENGTH] + f"… [tronqué, {len(value)} caractères]"
+            )
+        truncated[key] = value
+    return truncated
 
 
 def use_utf8_output() -> None:
@@ -64,6 +89,7 @@ class HeadlessPresenter:
         *,
         allow_write: bool = False,
         allow_shell: bool = False,
+        output_format: OutputFormat = "text",
     ) -> None:
         self._output = output_fn
         self._error = error_fn
@@ -73,26 +99,45 @@ class HeadlessPresenter:
         self._cancelled = False
         self._turn_started = False
         self._responded = False
+        # Mesures du rapport JSON (`output_format="json"`).
+        self._json = output_format == "json"
+        self._model: str | None = None
+        self._response: str | None = None
+        self._error_message: str | None = None
+        self._model_seconds: list[float] = []
+        self._total_seconds: float | None = None
+        self._context: dict[str, int] | None = None
+        self._tool_calls: list[dict[str, object]] = []
+        self._refused_actions = 0
 
     # --- résultat : sortie standard -------------------------------------------------
 
     def show_response(self, response: str) -> None:
-        self._output(safe(response))
+        if self._json:
+            self._response = response
+        else:
+            self._output(safe(response))
         if response.strip():
             self._responded = True
 
     def show_help(self, commands: Sequence[SlashCommand]) -> None:
-        self._output("Commandes disponibles :")
-        for command in commands:
-            self._output(f"  {command.name:<10} {command.description}")
+        lines = ["Commandes disponibles :"]
+        lines += [f"  {command.name:<10} {command.description}" for command in commands]
+        if self._json:
+            self._response = chr(10).join(lines)
+            return
+        for line in lines:
+            self._output(line)
 
     # --- tout le reste : sortie d'erreur --------------------------------------------
 
     def start(self, workspace: Path, model: str) -> None:
+        self._model = model
         self._error(f"[iacli] modèle {safe(model)}, projet {safe(str(workspace))}")
 
     def show_error(self, message: str) -> None:
         self._failed = True
+        self._error_message = message
         self._error(f"[iacli] Erreur : {safe(message)}")
 
     def show_notice(self, message: str) -> None:
@@ -103,6 +148,14 @@ class HeadlessPresenter:
         self._error("[iacli] Génération annulée")
 
     def show_tool_call(self, name: str, arguments: dict[str, object]) -> None:
+        self._tool_calls.append(
+            {
+                "name": name,
+                "arguments": _truncate_arguments(arguments),
+                "seconds": None,
+                "accepted": True,
+            }
+        )
         serialized_arguments = json.dumps(arguments, ensure_ascii=False)
         self._error(f"[iacli] outil> {safe(name)}({safe(serialized_arguments)})")
 
@@ -110,14 +163,22 @@ class HeadlessPresenter:
         self._error(f"[iacli] outil terminé> {safe(name)}")
 
     def show_action_timing(self, action: str, seconds: float) -> None:
+        if action == MODEL_ACTION:
+            self._model_seconds.append(seconds)
+        else:
+            call = self._pending_call(lambda name: name == action)
+            if call is not None:
+                call["seconds"] = seconds
         self._error(
             f"[iacli] temps action> {safe(action)} : {format_duration(seconds)}"
         )
 
     def show_total_duration(self, seconds: float) -> None:
+        self._total_seconds = seconds
         self._error(f"[iacli] temps total> demande : {format_duration(seconds)}")
 
     def show_context_usage(self, used: int, limit: int) -> None:
+        self._context = {"used": used, "limit": limit}
         self._error(
             f"[iacli] contexte> {format_tokens(used)} / {format_tokens(limit)} "
             f"tokens ({context_percent(used, limit)} %)"
@@ -151,6 +212,7 @@ class HeadlessPresenter:
             self._error(f"[iacli] Écriture acceptée (--allow-write) : {safe(path)}")
             self._error(safe(diff))
             return True
+        self._refuse(lambda name: name in ("write_file", "edit_file"))
         self._error(
             f"[iacli] Écriture refusée (mode non interactif, --allow-write pour "
             f"l'autoriser) : {safe(path)}"
@@ -164,23 +226,68 @@ class HeadlessPresenter:
                 f"{safe(command)}"
             )
             return True
+        self._refuse(lambda name: name == "run_shell")
         self._error(
             f"[iacli] Commande refusée (mode non interactif, --allow-shell pour "
             f"l'autoriser) : {safe(command)}"
         )
         return False
 
+    # --- appels d'outils du rapport JSON --------------------------------------------
+
+    def _pending_call(self, matches: Callable[[str], bool]) -> dict[str, object] | None:
+        """Premier appel annoncé, pas encore chronométré, dont le nom convient.
+
+        Les appels sont annoncés avant d'être exécutés, un par un (`max_concurrency=1`)."""
+        for call in self._tool_calls:
+            if call["seconds"] is None and matches(str(call["name"])):
+                return call
+        return None
+
+    def _refuse(self, matches: Callable[[str], bool]) -> None:
+        self._refused_actions += 1
+        call = self._pending_call(matches)
+        if call is not None:
+            call["accepted"] = False
+
     # --- code de sortie -------------------------------------------------------------
 
     def finish(self) -> int:
         """Code de sortie du tour : 130 si annulé, 1 si erreur ou réponse vide, sinon 0.
 
-        Une saisie sans tour de modèle (une slash-command) réussit sans réponse."""
+        Une saisie sans tour de modèle (une slash-command) réussit sans réponse. En JSON,
+        écrit aussi le rapport sur la sortie standard."""
+        code = self._exit_code()
+        if self._json:
+            self._output(json.dumps(self._report(code)))
+        return code
+
+    def _exit_code(self) -> int:
         if self._cancelled:
             return EXIT_INTERRUPTED
         if self._failed:
             return EXIT_ERROR
         if self._turn_started and not self._responded:
-            self._error("[iacli] Erreur : réponse vide du modèle.")
+            self._error_message = EMPTY_RESPONSE
+            self._error(f"[iacli] Erreur : {EMPTY_RESPONSE}")
             return EXIT_ERROR
         return EXIT_SUCCESS
+
+    def _report(self, exit_code: int) -> dict[str, object]:
+        """Rapport du tour ; `null` signifie « non mesuré ».
+
+        `json.dumps` produit de l'ASCII seul : aucun souci d'encodage, et les caractères de
+        contrôle sont échappés (sans effet sur un terminal) sans altérer la donnée."""
+        return {
+            "iacli": __version__,
+            "model": self._model,
+            "response": self._response,
+            "exit_code": exit_code,
+            "total_seconds": self._total_seconds,
+            "model_seconds": self._model_seconds,
+            "tool_calls": self._tool_calls,
+            "refused_actions": self._refused_actions,
+            "context": self._context,
+            "error": self._error_message,
+            "cancelled": self._cancelled,
+        }
