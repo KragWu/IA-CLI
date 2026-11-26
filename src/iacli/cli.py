@@ -258,7 +258,7 @@ def run_headless(
     context_limit: int | None,
     allow_write: bool = False,
     allow_shell: bool = False,
-    output_format: OutputFormat = "text",
+    output_format: "OutputFormat" = "text",
 ) -> int:
     """Traite `prompt` en un seul tour sans interface et renvoie le code de sortie.
 
