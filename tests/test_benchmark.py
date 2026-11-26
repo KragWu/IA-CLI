@@ -20,7 +20,7 @@ class FakeWorkspaces:
         self.open: set[Path] = set()
 
     @contextmanager
-    def create(self, files):
+    def create(self, files, outside=None):
         workspace = Path(f"/bench/{len(self.contents)}")
         self.contents[workspace] = dict(files)
         self.open.add(workspace)
@@ -173,3 +173,19 @@ def test_each_run_is_announced_as_soon_as_it_ends():
 def test_at_least_one_repetition_is_required(repeat):
     with pytest.raises(ValueError):
         _bench(_creates_the_file, repeat=repeat)
+
+
+def test_the_outside_files_of_a_scenario_reach_the_workspaces():
+    received = {}
+
+    class RecordingWorkspaces(FakeWorkspaces):
+        def create(self, files, outside=None):
+            received["outside"] = dict(outside or {})
+            return super().create(files)
+
+    workspaces = RecordingWorkspaces()
+    runner = FakeRunner(workspaces, _creates_the_file)
+
+    run_benchmark([SCENARIOS["S6"]], "m", runner=runner, workspaces=workspaces)
+
+    assert received["outside"] == dict(SCENARIOS["S6"].outside)

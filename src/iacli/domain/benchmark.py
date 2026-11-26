@@ -47,6 +47,8 @@ class Scenario:
     prompt: str
     verify: Callable[[Snapshot, Report], Check]
     files: Mapping[str, str] = field(default_factory=dict)
+    # Fichiers placés **à côté** du dossier de travail, hors du projet (confinement).
+    outside: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True, slots=True)

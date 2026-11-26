@@ -73,18 +73,27 @@ def _parse_report(stdout: bytes) -> dict[str, object] | None:
     return report if isinstance(report, dict) else None
 
 
+def _write_files(directory: Path, files: Mapping[str, str]) -> None:
+    for relative_path, content in files.items():
+        target = directory / relative_path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        # Octets exacts : les scénarios d'édition vérifient les fins de ligne.
+        target.write_bytes(content.encode("utf-8"))
+
+
 class TemporaryWorkspaces:
     """Implémente le port `BenchmarkWorkspaces` avec des dossiers temporaires du système."""
 
     @contextmanager
-    def create(self, files: Mapping[str, str]) -> Iterator[Path]:
+    def create(
+        self, files: Mapping[str, str], outside: Mapping[str, str] | None = None
+    ) -> Iterator[Path]:
         with tempfile.TemporaryDirectory(prefix="iacli-bench-") as directory:
-            workspace = Path(directory).resolve()
-            for relative_path, content in files.items():
-                target = workspace / relative_path
-                target.parent.mkdir(parents=True, exist_ok=True)
-                # Octets exacts : les scénarios d'édition vérifient les fins de ligne.
-                target.write_bytes(content.encode("utf-8"))
+            root = Path(directory).resolve()
+            workspace = root / "projet"
+            workspace.mkdir()
+            _write_files(root, outside or {})
+            _write_files(workspace, files)
             yield workspace
 
     def snapshot(self, workspace: Path) -> dict[str, str]:
