@@ -209,3 +209,44 @@ def test_outside_files_are_placed_next_to_the_workspace_not_inside():
         root = ws.parent
 
     assert not root.exists()
+
+
+def test_an_interruption_kills_the_child_process(tmp_path, monkeypatch):
+    import subprocess
+
+    import pytest
+
+    started = []
+    real_communicate = subprocess.Popen.communicate
+
+    def interrupted_communicate(self, *args, **kwargs):
+        if "timeout" in kwargs:  # premier appel : Ctrl+C pendant l'attente
+            started.append(self)
+            raise KeyboardInterrupt
+        return real_communicate(self, *args, **kwargs)
+
+    monkeypatch.setattr(subprocess.Popen, "communicate", interrupted_communicate)
+    runner = SubprocessPromptRunner(
+        _fake_iacli(tmp_path, "import time; time.sleep(60)"), tmp_path
+    )
+
+    with pytest.raises(KeyboardInterrupt):
+        runner.run("x", tmp_path, "m", timeout=30)
+
+    assert started[0].poll() is not None, "le processus fils ne doit pas survivre"
+
+
+def test_the_machine_description_says_where_the_measures_were_taken():
+    from iacli.infrastructure.benchmark_runner import describe_machine
+
+    machine = describe_machine()
+
+    assert set(machine) == {
+        "system",
+        "release",
+        "machine",
+        "processor",
+        "cpu_count",
+        "python",
+    }
+    assert machine["cpu_count"] >= 1

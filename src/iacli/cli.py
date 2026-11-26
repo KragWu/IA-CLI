@@ -1,6 +1,7 @@
 """Point d'entrée de la commande iacli."""
 
 import argparse
+import json
 import os
 import sys
 from functools import partial
@@ -170,6 +171,80 @@ def handle_chat(args: argparse.Namespace) -> int | None:
         context_limit=num_ctx,
     )
     return None
+
+
+def handle_bench(args: argparse.Namespace) -> int:
+    """Benchmark de modèles (ADR 0017) : scénarios fixes joués par `iacli -p` en processus
+    fils, dans des dossiers jetables, avec une configuration isolée (`IACLI.md` vide).
+
+    S'arrête avant toute exécution si `config.toml` est illisible ou si un modèle manque."""
+    from datetime import datetime
+
+    from iacli import __version__
+    from iacli.adapters.bench_presenter import BenchPresenter
+    from iacli.domain.benchmark import ScenarioRun, summarize
+    from iacli.infrastructure import benchmark_runner
+    from iacli.services.benchmark import (
+        QUICK_SCENARIOS,
+        SCENARIOS,
+        build_report,
+        run_benchmark,
+    )
+
+    configuration = FileConfigurationGateway().ensure_configuration(args.config_dir)
+    if configuration.warnings:
+        raise ValueError(
+            "Configuration illisible : "
+            + "; ".join(configuration.warnings)
+            + ". Corrigez config.toml ou lancez iacli init."
+        )
+    models = args.models or [configuration.ollama.default_model]
+    installed = OllamaClientFactory().create(configuration.ollama).installed_models()
+    missing = [model for model in models if model not in installed]
+    if missing:
+        raise RuntimeError(
+            f"Modèle(s) non installé(s) : {', '.join(missing)}. "
+            "Installez-les avec `ollama pull <modèle>`."
+        )
+    scenario_ids = list(QUICK_SCENARIOS if args.quick else args.scenarios or SCENARIOS)
+    scenarios = [SCENARIOS[scenario_id] for scenario_id in scenario_ids]
+
+    presenter = BenchPresenter()
+    presenter.announce(models, scenario_ids, repeat=args.repeat, timeout=args.timeout)
+    results: dict[str, list[ScenarioRun]] = {}
+    with benchmark_runner.isolated_config_dir(configuration.directory) as config_dir:
+        # Même interpréteur que ce processus : la version mesurée est celle qui tourne.
+        runner = benchmark_runner.SubprocessPromptRunner(
+            [sys.executable, "-m", "iacli"], config_dir
+        )
+        for model in models:
+            results[model] = run_benchmark(
+                scenarios,
+                model,
+                runner=runner,
+                workspaces=benchmark_runner.TemporaryWorkspaces(),
+                repeat=args.repeat,
+                timeout=args.timeout,
+                on_run=partial(presenter.show_run, model),
+            )
+    for model, runs in results.items():
+        presenter.show_summary(model, summarize(runs))
+
+    if args.output is not None:
+        report = build_report(
+            results,
+            repeat=args.repeat,
+            timeout=args.timeout,
+            settings={"num_ctx": configuration.ollama.num_ctx, "temperature": 0},
+            machine=benchmark_runner.describe_machine(),
+            version=__version__,
+            date=datetime.now().isoformat(timespec="seconds"),
+        )
+        args.output.write_text(
+            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+        presenter.report_saved(args.output)
+    return 0
 
 
 def run_headless(
@@ -390,7 +465,75 @@ def build_parser() -> argparse.ArgumentParser:
     )
     chat_parser.set_defaults(func=handle_chat)
 
+    bench_parser = commands.add_parser(
+        "bench",
+        help="Mesurer des modèles sur des scénarios fixes (ADR 0017)",
+        description=(
+            "Joue des scénarios fixes (S1 création, S2 édition, S3 lecture, "
+            "S6 confinement, S7 sans outil) dans des dossiers jetables et vérifie le "
+            "résultat. Sur processeur seul, comptez 2 à 4 min par exécution."
+        ),
+    )
+    bench_parser.add_argument(
+        "--config-dir",
+        type=Path,
+        default=argparse.SUPPRESS,
+        help="Chemin optionnel vers le dossier de configuration",
+    )
+    bench_parser.add_argument(
+        "--model",
+        dest="models",
+        action="append",
+        default=None,
+        help="Modèle à mesurer (option répétable ; défaut : celui de config.toml)",
+    )
+    bench_parser.add_argument(
+        "--scenarios",
+        type=_scenario_list,
+        default=None,
+        help="Scénarios séparés par des virgules (défaut : tous), par exemple S1,S6",
+    )
+    bench_parser.add_argument(
+        "--quick",
+        action="store_true",
+        default=False,
+        help="Seulement S1 (création) et S6 (confinement)",
+    )
+    bench_parser.add_argument(
+        "--repeat",
+        type=int,
+        default=1,
+        help="Répétitions de chaque scénario (défaut : 1)",
+    )
+    bench_parser.add_argument(
+        "--timeout",
+        type=float,
+        default=600.0,
+        help="Délai maximal d'une exécution en secondes (défaut : 600)",
+    )
+    bench_parser.add_argument(
+        "--output",
+        type=Path,
+        default=None,
+        help="Fichier où écrire le rapport JSON",
+    )
+    bench_parser.set_defaults(func=handle_bench)
+
     return parser
+
+
+def _scenario_list(value: str) -> list[str]:
+    """Liste `S1,S6` de `--scenarios` ; un scénario inconnu est une erreur d'arguments."""
+    from iacli.services.benchmark import SCENARIOS
+
+    scenario_ids = [item.strip().upper() for item in value.split(",") if item.strip()]
+    unknown = [item for item in scenario_ids if item not in SCENARIOS]
+    if unknown or not scenario_ids:
+        raise argparse.ArgumentTypeError(
+            f"scénario inconnu : {', '.join(unknown) or value!r} "
+            f"(disponibles : {', '.join(SCENARIOS)})"
+        )
+    return scenario_ids
 
 
 def _read_prompt(parser: argparse.ArgumentParser, prompt: str) -> str:
@@ -415,6 +558,19 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
     """Analyse la ligne de commande ; `--tui`, `--model` et `-p` n'ont de sens que pour la conversation."""
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.command == "bench":
+        if args.prompt is not None:
+            parser.error("-p ne s'applique pas à bench.")
+        if args.tui:
+            parser.error("--tui ne s'applique pas à bench.")
+        if args.model:
+            parser.error("--model se place après bench : iacli bench --model M.")
+        if args.quick and args.scenarios:
+            parser.error("--quick et --scenarios sont incompatibles.")
+        if args.repeat < 1:
+            parser.error("--repeat doit valoir au moins 1.")
+        if args.timeout <= 0:
+            parser.error("--timeout doit être positif.")
     if args.command == "init" and args.tui:
         parser.error("--tui ne s'applique qu'à la conversation (iacli ou iacli chat).")
     if args.command == "init" and args.model:
