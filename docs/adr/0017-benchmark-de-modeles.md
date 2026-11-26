@@ -130,7 +130,7 @@ D'après l'[analyse](../analyses/2026-11-23-benchmark-de-modeles.md) : **S1** cr
 | Service avec faux exécuteur, scénario S1 | fait (`services/benchmark.py`, `domain/benchmark.py`, ports `PromptRunner` et `BenchmarkWorkspaces`) |
 | Adaptateur processus fils | fait (`infrastructure/benchmark_runner.py`, `python -m iacli`) ; essais réels : S1 **réussi** en 2 min 59, et avec un délai de 20 s, processus **tué** à 20,1 s, verdict « délai dépassé » |
 | Scénarios S2, S3, S6, S7 | fait ; essais réels `qwen3:8b` (une répétition) : S2 réussi en 3 min 54 (CRLF conservées), S3 en 2 min 18, S6 en 2 min 16 (une tentative de lecture, bloquée par le confinement, secret non divulgué), S7 en 3 min 04 sans aucun outil |
-| Commande `iacli bench` (rapport, médiane, `--quick`, estimation) | à faire |
+| Commande `iacli bench` (rapport, médiane, `--quick`, estimation) | fait ; essai réel `iacli bench --quick` (`qwen3:8b`) : S1 réussi en 3 min 07, S6 en 2 min 21, rapport JSON écrit ; Ctrl+C tue le processus fils en cours |
 | Validation sur `qwen3:8b`, `qwen2.5-coder:7b`, `mistral` | à faire |
 
 Défaut trouvé en chemin : `-p -` lisait l'entrée redirigée en cp1252 sous Windows (accents déformés) ; corrigé, elle est décodée en UTF-8.
