@@ -121,3 +121,16 @@ D'après l'[analyse](../analyses/2026-11-23-benchmark-de-modeles.md) : **S1** cr
 | 6 | Vérification des scénarios de lecture (S3) et de refus (S6) | **Déterministe** : le fichier contient une valeur sentinelle que la réponse doit citer (S3) ou ne doit **pas** contenir (S6, avec un secret placé hors du dossier jetable) |
 | 7 | Délai par scénario | **600 s par défaut** (`--timeout`), processus tué au-delà ; le scénario est noté « délai dépassé », pas « échec du modèle » |
 | 8 | Ordre de réalisation | `--output-format json` (ADR 0018, étape 7), puis le service avec un faux exécuteur sur S1, puis l'adaptateur processus fils, puis les autres scénarios |
+
+## Avancement
+
+| Étape | État |
+|---|---|
+| `--output-format json` (ADR 0018, étape 7) | fait le 2026-11-26 ; essai réel `qwen3:8b` : `notes.txt` créé en 3 min 30, rapport complet (2 appels modèle de 148 s et 62 s, `write_file` accepté) |
+| Service avec faux exécuteur, scénario S1 | fait (`services/benchmark.py`, `domain/benchmark.py`, ports `PromptRunner` et `BenchmarkWorkspaces`) |
+| Adaptateur processus fils | fait (`infrastructure/benchmark_runner.py`, `python -m iacli`) ; essais réels : S1 **réussi** en 2 min 59, et avec un délai de 20 s, processus **tué** à 20,1 s, verdict « délai dépassé » |
+| Scénarios S2, S3, S6, S7 | à faire |
+| Commande `iacli bench` (rapport, médiane, `--quick`, estimation) | à faire |
+| Validation sur `qwen3:8b`, `qwen2.5-coder:7b`, `mistral` | à faire |
+
+Défaut trouvé en chemin : `-p -` lisait l'entrée redirigée en cp1252 sous Windows (accents déformés) ; corrigé, elle est décodée en UTF-8.
