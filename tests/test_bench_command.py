@@ -191,3 +191,17 @@ def test_an_unreadable_configuration_stops_the_bench(tmp_path, monkeypatch):
 
     with pytest.raises(ValueError, match="num_ctx invalide"):
         handle_bench(_args(tmp_path))
+
+
+def test_bench_writes_utf8_when_its_output_is_redirected(monkeypatch):
+    from iacli import cli
+
+    calls = []
+    monkeypatch.setattr(
+        "iacli.adapters.headless_chat.use_utf8_output", lambda: calls.append(1)
+    )
+    monkeypatch.setattr(cli, "handle_bench", lambda args: 0)
+    monkeypatch.setattr("sys.argv", ["iacli", "bench"])
+
+    assert cli.main() == 0
+    assert calls == [1]

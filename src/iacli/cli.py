@@ -602,7 +602,8 @@ def main() -> int:
     Sans sous-commande, la conversation (`chat`) est lancée.
     """
     args = parse_arguments()
-    if args.prompt is not None:
+    # Sorties lues par un script ou un fichier : UTF-8 (cp1252 sinon sous Windows).
+    if args.prompt is not None or args.command == "bench":
         from iacli.adapters.headless_chat import use_utf8_output
 
         use_utf8_output()
