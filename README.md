@@ -232,7 +232,7 @@ cat demande.txt | iacli -p -          # « - » : le texte est lu sur l'entrée 
 | sortie standard | uniquement la **réponse finale**, en texte brut (ni couleur, ni markdown rendu, ni indicateur animé) |
 | sortie d'erreur | tout le reste : chargement, appels d'outils, durées, occupation du contexte, avertissements, erreurs |
 
-Ainsi `iacli -p "…" > resultat.txt` ou `iacli -p "…" | autre-commande` ne reçoit que la réponse. Quand une sortie est redirigée, elle est écrite en **UTF-8** (sous Windows, Python utiliserait sinon cp1252). Les caractères de contrôle sont neutralisés comme dans le chat.
+Ainsi `iacli -p "…" > resultat.txt` ou `iacli -p "…" | autre-commande` ne reçoit que la réponse. Quand une sortie est redirigée, elle est écrite en **UTF-8** (sous Windows, Python utiliserait sinon cp1252) ; de même, le texte lu par `-p -` est décodé en UTF-8. Les caractères de contrôle sont neutralisés comme dans le chat.
 
 **Codes de sortie**
 
