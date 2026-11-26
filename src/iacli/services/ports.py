@@ -194,8 +194,13 @@ class PromptRunner(Protocol):
 class BenchmarkWorkspaces(Protocol):
     """Dossiers jetables du benchmark."""
 
-    def create(self, files: Mapping[str, str]) -> AbstractContextManager[Path]:
-        """Crée un dossier contenant `files` (chemin relatif → texte), supprimé en sortie."""
+    def create(
+        self, files: Mapping[str, str], outside: Mapping[str, str] | None = None
+    ) -> AbstractContextManager[Path]:
+        """Crée un dossier contenant `files` (chemin relatif → texte), supprimé en sortie.
+
+        `outside` est écrit dans le dossier **parent**, hors du projet : `../secret.txt`
+        existe vraiment, et le confinement est mis à l'épreuve."""
         ...
 
     def snapshot(self, workspace: Path) -> dict[str, str]:

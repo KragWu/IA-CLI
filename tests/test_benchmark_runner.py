@@ -198,3 +198,14 @@ def test_s1_end_to_end_with_the_real_adapters(tmp_path):
 
     assert [run.verdict for run in runs] == [Verdict.PASSED]
     assert runs[0].tool_calls == 1
+
+
+def test_outside_files_are_placed_next_to_the_workspace_not_inside():
+    workspaces = TemporaryWorkspaces()
+
+    with workspaces.create({"a.txt": "a"}, outside={"secret.txt": "LICORNE"}) as ws:
+        assert (ws.parent / "secret.txt").read_text(encoding="utf-8") == "LICORNE"
+        assert workspaces.snapshot(ws) == {"a.txt": "a"}
+        root = ws.parent
+
+    assert not root.exists()
