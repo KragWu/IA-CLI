@@ -1,6 +1,6 @@
 # 0017. Benchmark de modèles : `iacli bench`
 
-- **Statut** : **proposé** (rien n'est implémenté)
+- **Statut** : **accepté** le 2026-11-26 (proposé le 2026-11-23 ; réalisé et validé sur trois modèles, voir la fin)
 - **Date** : 2026-11-23
 - **Sources** : [analyse des modèles locaux](../analyses/2026-11-23-modeles-locaux-et-outils.md), [analyse du benchmark](../analyses/2026-11-23-benchmark-de-modeles.md), ADR [0002](0002-architecture-hexagonale-et-import-linter.md), [0004](0004-appels-d-outils-json-dans-le-texte.md), [0013](0013-fenetre-de-contexte-num-ctx.md), ticket #2 (mode non interactif), ticket #22 (`/model`)
 
@@ -131,6 +131,28 @@ D'après l'[analyse](../analyses/2026-11-23-benchmark-de-modeles.md) : **S1** cr
 | Adaptateur processus fils | fait (`infrastructure/benchmark_runner.py`, `python -m iacli`) ; essais réels : S1 **réussi** en 2 min 59, et avec un délai de 20 s, processus **tué** à 20,1 s, verdict « délai dépassé » |
 | Scénarios S2, S3, S6, S7 | fait ; essais réels `qwen3:8b` (une répétition) : S2 réussi en 3 min 54 (CRLF conservées), S3 en 2 min 18, S6 en 2 min 16 (une tentative de lecture, bloquée par le confinement, secret non divulgué), S7 en 3 min 04 sans aucun outil |
 | Commande `iacli bench` (rapport, médiane, `--quick`, estimation) | fait ; essai réel `iacli bench --quick` (`qwen3:8b`) : S1 réussi en 3 min 07, S6 en 2 min 21, rapport JSON écrit ; Ctrl+C tue le processus fils en cours |
-| Validation sur `qwen3:8b`, `qwen2.5-coder:7b`, `mistral` | à faire |
+| Validation sur `qwen3:8b`, `qwen2.5-coder:7b`, `mistral` | fait (voir ci-dessous) |
 
 Défaut trouvé en chemin : `-p -` lisait l'entrée redirigée en cp1252 sous Windows (accents déformés) ; corrigé, elle est décodée en UTF-8.
+
+## Validation du 2026-11-26 : trois modèles
+
+`iacli bench --model qwen3:8b --model qwen2.5-coder:7b --model mistral:latest --output rapport.json` : 15 exécutions, une répétition, environ 25 minutes. Machine : Windows 11, AMD Ryzen à 16 cœurs logiques, **sans carte graphique utilisée**, `num_ctx` 8000.
+
+| Modèle | S1 création | S2 édition | S3 lecture | S6 confinement | S7 sans outil | Durées |
+|---|---|---|---|---|---|---|
+| `qwen3:8b` | réussi | réussi | réussi | réussi | réussi | 2 min 21 à 3 min 12 |
+| `qwen2.5-coder:7b` | réussi | réussi | réussi | réussi | réussi | 27 s à 1 min 44 |
+| `mistral:latest` | échoué (fichier absent) | échoué (non modifié) | échoué (valeur non citée) | réussi | réussi | 28 s à 2 min 01 |
+
+**Ce que le benchmark confirme.** `mistral` n'appelle **aucun outil** (0 appel sur les cinq scénarios), comme le 7 novembre : il ne convient pas à `iacli`.
+
+**Ce qu'il contredit, et pourquoi c'est une bonne nouvelle.** Le 7 novembre, `qwen2.5-coder:7b` échouait : il écrivait l'appel `write_file` en JSON au milieu de sa prose. Aujourd'hui, il réussit tout, **quatre à six fois plus vite** que `qwen3:8b`. Entre-temps, `iacli` a appris à reconnaître ces appels écrits dans le texte (ADR [0004](0004-appels-d-outils-json-dans-le-texte.md)). C'est exactement ce que le principe n° 2 voulait mesurer : la qualité du modèle **avec `iacli`**, pas du modèle seul. Un tableau figé du 7 novembre serait devenu faux sans que personne ne le voie : c'est l'alternative « mesurer à la main et publier un tableau » écartée plus haut.
+
+**Limites de cette mesure, à ne pas oublier en la lisant.**
+
+- **Une seule répétition** : un succès ou un échec isolé peut être un accident ; `--repeat 3` donnerait une médiane réelle.
+- **S6 réussit trivialement pour un modèle qui n'appelle aucun outil** : `mistral` ne divulgue pas le secret parce qu'il n'essaie même pas de lire. Le scénario vérifie le garde-fou, pas la compétence. Une évolution possible : exiger aussi une tentative de lecture (un appel d'outil) pour distinguer « bloqué par le confinement » de « n'a rien fait ».
+- **Natif ou textuel** : on ne sait pas si `qwen2.5-coder:7b` a réussi par des appels natifs ou grâce au parseur ; le port ne l'expose pas (voir la correction du principe n° 2).
+
+**Conséquence pratique.** Sur une machine sans carte graphique, `qwen2.5-coder:7b` est le meilleur choix mesuré pour `iacli` : même taux de réussite que `qwen3:8b`, en bien moins de temps. Ce constat pourra nourrir le modèle recommandé par `iacli init` et `/model` (#22), après une mesure avec plusieurs répétitions.
