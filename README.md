@@ -240,7 +240,7 @@ Ainsi `iacli -p "…" > resultat.txt` ou `iacli -p "…" | autre-commande` ne re
 |---|---|
 | 0 | une réponse a été produite (y compris quand une action a été refusée : la sortie d'erreur le dit) |
 | 1 | erreur (configuration illisible, modèle absent, échec du tour) ou réponse vide du modèle |
-| 2 | arguments invalides (texte vide, `-p` avec `--tui` ou `init`, `-p -` sur un terminal sans redirection, `--allow-*` sans `-p`) |
+| 2 | arguments invalides (texte vide, `-p` avec `--tui` ou `init`, `-p -` sur un terminal sans redirection, `--allow-*` ou `--output-format` sans `-p`) |
 | 130 | interruption (Ctrl+C) |
 
 **Écritures et commandes : refusées par défaut.** Personne ne peut confirmer une action : `write_file`, `edit_file` et `run_shell` sont donc **refusés**, et le modèle est informé de la cause (il vous indique l'option à ajouter). La lecture, la liste et la recherche restent permises, dans le dossier courant. Pour autoriser, deux options **séparées** :
@@ -258,6 +258,18 @@ Chaque action acceptée est écrite **en entier** sur la sortie d'erreur (le dif
 
 - `IACLI.md` est chargé comme en mode interactif. Pour des résultats **reproductibles** (comparer deux modèles), utilisez un dossier de configuration dédié : `iacli --config-dir ./config-test -p "…"`.
 - Les slash-commands se comportent comme dans le chat (`-p "/help"` écrit l'aide sur la sortie standard).
+- `--output-format json` remplace la réponse par **un seul objet JSON** sur la sortie standard (la sortie d'erreur ne change pas), pour un script ou le benchmark :
+
+  ```json
+  {"iacli": "0.1.0", "model": "qwen3:8b", "response": "…", "exit_code": 0,
+   "total_seconds": 75.1, "model_seconds": [40.45, 34.56],
+   "tool_calls": [{"name": "write_file", "arguments": {"path": "notes.txt", "content": "…"},
+                   "seconds": 0.002, "accepted": true}],
+   "refused_actions": 0, "context": {"used": 1028, "limit": 18000},
+   "error": null, "cancelled": false}
+  ```
+
+  `null` signifie « non mesuré » (par exemple `context` quand Ollama ne renvoie rien). Les valeurs d'arguments de plus de 200 caractères sont tronquées ; `accepted` vaut `false` pour une action refusée faute de `--allow-*`. Le JSON est en ASCII (le reste est échappé) : la réponse y est intacte, caractères de contrôle compris, à neutraliser avant de l'afficher. Le code de sortie du processus est aussi dans `exit_code`.
 - Il n'y a pas de délai maximal intégré : l'annulation est coopérative et ne coupe pas un appel au modèle en cours. Pour borner la durée, utilisez l'extérieur, par exemple `timeout 300 iacli -p "…"`. Sur un processeur sans carte graphique, un tour peut durer plusieurs minutes.
 - `-p` n'est pas accepté avec `--tui` ni avec `iacli init`.
 

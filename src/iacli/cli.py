@@ -24,6 +24,7 @@ from iacli.services.ports import ChatPresenter, OllamaGateway, ToolsFactory
 # les commandes qui en ont besoin, jamais pour `--help` ni pour `init`
 # (`tests/test_startup_imports.py`).
 if TYPE_CHECKING:
+    from iacli.adapters.headless_chat import OutputFormat
     from iacli.adapters.textual_chat import ChatApp
 
 
@@ -141,6 +142,7 @@ def handle_chat(args: argparse.Namespace) -> int | None:
             context_limit=num_ctx,
             allow_write=getattr(args, "allow_write", False),
             allow_shell=getattr(args, "allow_shell", False),
+            output_format=getattr(args, "output_format", "text"),
         )
     history_path = (
         configuration.directory / "history" if configuration.chat.save_history else None
@@ -181,14 +183,18 @@ def run_headless(
     context_limit: int | None,
     allow_write: bool = False,
     allow_shell: bool = False,
+    output_format: OutputFormat = "text",
 ) -> int:
     """Traite `prompt` en un seul tour sans interface et renvoie le code de sortie.
 
-    Écritures et commandes shell sont refusées, sauf `allow_write` / `allow_shell`."""
+    Écritures et commandes shell sont refusées, sauf `allow_write` / `allow_shell`.
+    `output_format="json"` remplace la réponse par un rapport JSON sur la sortie standard."""
     from iacli.adapters.headless_chat import HeadlessPresenter
     from iacli.services.chat import ChatSession
 
-    presenter = HeadlessPresenter(allow_write=allow_write, allow_shell=allow_shell)
+    presenter = HeadlessPresenter(
+        allow_write=allow_write, allow_shell=allow_shell, output_format=output_format
+    )
     session = ChatSession(
         model,
         workspace,
@@ -313,6 +319,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Avec -p : accepte les commandes shell (refusées par défaut)",
     )
     parser.add_argument(
+        "--output-format",
+        choices=("text", "json"),
+        default="text",
+        help="Avec -p : text (réponse seule) ou json (un objet : réponse, durées, outils)",
+    )
+    parser.add_argument(
         "-p",
         "--prompt",
         default=None,
@@ -365,6 +377,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Avec -p : accepte les commandes shell (refusées par défaut)",
     )
     chat_parser.add_argument(
+        "--output-format",
+        choices=("text", "json"),
+        default=argparse.SUPPRESS,
+        help="Avec -p : text (réponse seule) ou json (un objet : réponse, durées, outils)",
+    )
+    chat_parser.add_argument(
         "-p",
         "--prompt",
         default=argparse.SUPPRESS,
@@ -405,6 +423,8 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
             parser.error(
                 f"{option} exige -p : sans -p, les confirmations sont interactives."
             )
+    if args.output_format != "text" and args.prompt is None:
+        parser.error("--output-format exige -p : il décrit la sortie d'un seul tour.")
     if args.prompt is not None:
         if args.command == "init":
             parser.error("-p ne s'applique qu'à la conversation (iacli ou iacli chat).")

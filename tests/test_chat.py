@@ -212,6 +212,7 @@ def _handle_chat_with_capabilities(
     prompt=None,
     allow_write=False,
     allow_shell=False,
+    output_format="text",
 ):
     # Le message de chargement irait sur la sortie d'erreur que ces tests examinent.
     monkeypatch.setattr(CliPresenter, "report_progress", lambda self, message: None)
@@ -264,6 +265,7 @@ def _handle_chat_with_capabilities(
             prompt=prompt,
             allow_write=allow_write,
             allow_shell=allow_shell,
+            output_format=output_format,
         )
     )
     return chat_calls if prompt is None else result
