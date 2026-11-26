@@ -59,6 +59,12 @@ class SubprocessPromptRunner:
             process.kill()
             process.communicate()
             return RunResult(None, None, perf_counter() - started, timed_out=True)
+        except BaseException:
+            # Ctrl+C (ou toute autre erreur) pendant l'attente : le benchmark s'arrête, le
+            # processus fils ne doit pas continuer à occuper le modèle en arrière-plan.
+            process.kill()
+            process.wait()
+            raise
         return RunResult(
             process.returncode, _parse_report(stdout), perf_counter() - started
         )
@@ -118,3 +124,20 @@ def isolated_config_dir(source: Path) -> Iterator[Path]:
             shutil.copyfile(settings, config / "config.toml")
         (config / "IACLI.md").write_text("", encoding="utf-8")
         yield config
+
+
+def describe_machine() -> dict[str, object]:
+    """Ce que le rapport dit de la machine : un score n'a de sens que là où il a été pris.
+
+    La carte graphique n'est pas détectée (aucune méthode portable sans dépendance)."""
+    import os
+    import platform
+
+    return {
+        "system": platform.system(),
+        "release": platform.release(),
+        "machine": platform.machine(),
+        "processor": platform.processor(),
+        "cpu_count": os.cpu_count() or 1,
+        "python": platform.python_version(),
+    }

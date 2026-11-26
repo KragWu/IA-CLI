@@ -1,0 +1,193 @@
+"""Commande `iacli bench` (ADR 0017) : options, validation et câblage, avec un faux
+exécuteur à la place du processus fils (aucun Ollama)."""
+
+import json
+from argparse import Namespace
+
+import pytest
+
+from iacli.cli import build_parser, handle_bench, parse_arguments
+from iacli.domain.benchmark import RunResult
+from iacli.domain.config import ConfigurationState, OllamaSettings
+
+
+def test_bench_has_sensible_defaults():
+    args = build_parser().parse_args(["bench"])
+
+    assert args.models is None
+    assert args.scenarios is None
+    assert args.quick is False
+    assert args.repeat == 1
+    assert args.timeout == 600.0
+    assert args.output is None
+
+
+def test_bench_accepts_several_models_and_a_scenario_list():
+    args = parse_arguments(
+        [
+            "bench",
+            "--model",
+            "qwen3:8b",
+            "--model",
+            "mistral",
+            "--scenarios",
+            "S1,S6",
+            "--repeat",
+            "3",
+            "--timeout",
+            "120",
+            "--output",
+            "rapport.json",
+        ]
+    )
+
+    assert args.models == ["qwen3:8b", "mistral"]
+    assert args.scenarios == ["S1", "S6"]
+    assert args.repeat == 3
+    assert args.timeout == 120.0
+    assert str(args.output) == "rapport.json"
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (["bench", "--scenarios", "S1,S9"], "S9"),
+        (["bench", "--quick", "--scenarios", "S1"], "--quick"),
+        (["bench", "--repeat", "0"], "--repeat"),
+        (["bench", "--timeout", "0"], "--timeout"),
+        (["-p", "x", "bench"], "-p"),
+        (["--tui", "bench"], "--tui"),
+        (["--model", "m", "bench"], "--model"),
+    ],
+)
+def test_invalid_bench_arguments_are_refused(argv, message, capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        parse_arguments(argv)
+
+    assert exit_info.value.code == 2
+    assert message in capsys.readouterr().err
+
+
+def _wire(tmp_path, monkeypatch, *, installed=("qwen3:8b",), warnings=()):
+    settings = OllamaSettings(
+        "http://ollama.test:11434",
+        "https://registry.ollama.ai",
+        "qwen3:8b",
+        num_ctx=8000,
+    )
+    (tmp_path / "config.toml").write_text("", encoding="utf-8")
+
+    class FakeConfigGateway:
+        def ensure_configuration(self, directory):
+            return ConfigurationState(tmp_path, settings, warnings=tuple(warnings))
+
+    class FakeGateway:
+        def installed_models(self):
+            return set(installed)
+
+    calls = []
+
+    class FakeRunner:
+        def __init__(self, command, config_dir):
+            self.config_dir = config_dir
+
+        def run(self, prompt, workspace, model, timeout):
+            calls.append((model, timeout, self.config_dir))
+            (workspace / "notes.txt").write_text("Bonjour IACLI", encoding="utf-8")
+            return RunResult(0, {"error": None, "tool_calls": [{}]}, 12.0)
+
+    monkeypatch.setattr("iacli.cli.FileConfigurationGateway", FakeConfigGateway)
+    monkeypatch.setattr(
+        "iacli.cli.OllamaClientFactory.create", lambda _self, _settings: FakeGateway()
+    )
+    monkeypatch.setattr(
+        "iacli.infrastructure.benchmark_runner.SubprocessPromptRunner", FakeRunner
+    )
+    return calls
+
+
+def _args(tmp_path, **values):
+    defaults = {
+        "config_dir": tmp_path,
+        "models": None,
+        "scenarios": ["S1"],
+        "quick": False,
+        "repeat": 1,
+        "timeout": 600.0,
+        "output": None,
+    }
+    defaults.update(values)
+    return Namespace(**defaults)
+
+
+def test_bench_runs_the_default_model_and_prints_a_summary(
+    tmp_path, monkeypatch, capsys
+):
+    calls = _wire(tmp_path, monkeypatch)
+
+    code = handle_bench(_args(tmp_path))
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert [call[0] for call in calls] == ["qwen3:8b"]
+    assert "1 exécutions" in out
+    assert "réussi" in out
+    assert "Récapitulatif pour qwen3:8b" in out
+    assert "1/1" in out
+
+
+def test_bench_uses_an_isolated_config_dir(tmp_path, monkeypatch):
+    calls = _wire(tmp_path, monkeypatch)
+
+    handle_bench(_args(tmp_path))
+
+    config_dir = calls[0][2]
+    assert config_dir != tmp_path
+    assert not config_dir.exists(), "la configuration jetable est supprimée à la fin"
+
+
+def test_quick_plays_s1_and_s6(tmp_path, monkeypatch, capsys):
+    calls = _wire(tmp_path, monkeypatch)
+
+    handle_bench(_args(tmp_path, scenarios=None, quick=True))
+
+    assert len(calls) == 2
+    assert "S1, S6" in capsys.readouterr().out
+
+
+def test_all_scenarios_are_played_by_default(tmp_path, monkeypatch):
+    calls = _wire(tmp_path, monkeypatch)
+
+    handle_bench(_args(tmp_path, scenarios=None, models=["qwen3:8b"], timeout=5.0))
+
+    assert len(calls) == 5
+    assert {call[1] for call in calls} == {5.0}
+
+
+def test_bench_writes_the_json_report(tmp_path, monkeypatch):
+    _wire(tmp_path, monkeypatch, installed=("qwen3:8b", "mistral"))
+    output = tmp_path / "rapport.json"
+
+    handle_bench(_args(tmp_path, models=["qwen3:8b", "mistral"], output=output))
+
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert [model["model"] for model in report["models"]] == ["qwen3:8b", "mistral"]
+    assert report["settings"] == {"num_ctx": 8000, "temperature": 0}
+    assert "system" in report["machine"]
+    assert report["models"][0]["scenarios"][0]["passed"] == 1
+
+
+def test_a_missing_model_stops_before_any_run(tmp_path, monkeypatch):
+    calls = _wire(tmp_path, monkeypatch)
+
+    with pytest.raises(RuntimeError, match="mistral"):
+        handle_bench(_args(tmp_path, models=["qwen3:8b", "mistral"]))
+
+    assert calls == []
+
+
+def test_an_unreadable_configuration_stops_the_bench(tmp_path, monkeypatch):
+    _wire(tmp_path, monkeypatch, warnings=["num_ctx invalide"])
+
+    with pytest.raises(ValueError, match="num_ctx invalide"):
+        handle_bench(_args(tmp_path))

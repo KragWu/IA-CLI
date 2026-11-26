@@ -4,7 +4,7 @@ Pour chaque scénario et chaque répétition : un dossier jetable préparé, une
 `iacli -p` (port `PromptRunner`, un processus fils en vrai, tué au bout du délai), puis la
 vérification déterministe de l'état du dossier."""
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 
 from iacli.domain.benchmark import (
     Check,
@@ -14,6 +14,7 @@ from iacli.domain.benchmark import (
     ScenarioRun,
     Snapshot,
     Verdict,
+    summarize,
 )
 from iacli.services.ports import BenchmarkWorkspaces, PromptRunner
 
@@ -245,3 +246,60 @@ def run_benchmark(
             if on_run is not None:
                 on_run(run)
     return runs
+
+
+def build_report(
+    results: Mapping[str, Sequence[ScenarioRun]],
+    *,
+    repeat: int,
+    timeout: float,
+    settings: Mapping[str, object],
+    machine: Mapping[str, object],
+    version: str,
+    date: str,
+) -> dict[str, object]:
+    """Rapport JSON du benchmark (`iacli bench --output`).
+
+    Il dit **où** et **comment** les mesures ont été prises (machine, réglages, répétitions,
+    délai) : un score n'a de sens que sur la machine qui l'a produit (ADR 0017)."""
+    models = []
+    for model, runs in results.items():
+        scenarios = []
+        for summary in summarize(runs):
+            scenario = SCENARIOS.get(summary.scenario_id)
+            scenarios.append(
+                {
+                    "id": summary.scenario_id,
+                    "title": scenario.title if scenario else None,
+                    "runs_count": summary.runs,
+                    "passed": summary.passed,
+                    "timed_out": summary.timed_out,
+                    "crashed": summary.crashed,
+                    "success_rate": summary.success_rate,
+                    "median_seconds": summary.median_seconds,
+                    "min_seconds": summary.min_seconds,
+                    "max_seconds": summary.max_seconds,
+                    "runs": [
+                        {
+                            "repeat": run.repeat,
+                            "verdict": run.verdict.value,
+                            "seconds": run.seconds,
+                            "detail": run.detail,
+                            "tool_calls": run.tool_calls,
+                            "refused_actions": run.refused_actions,
+                        }
+                        for run in runs
+                        if run.scenario_id == summary.scenario_id
+                    ],
+                }
+            )
+        models.append({"model": model, "scenarios": scenarios})
+    return {
+        "iacli": version,
+        "date": date,
+        "machine": dict(machine),
+        "settings": dict(settings),
+        "repeat": repeat,
+        "timeout_seconds": timeout,
+        "models": models,
+    }

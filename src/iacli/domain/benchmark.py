@@ -5,9 +5,10 @@ de l'état du dossier après le tour : aucun modèle ne juge un autre modèle. L
 reçoit un instantané (`chemin relatif → texte`) et le rapport JSON de `iacli -p` ; elle ne
 lit rien elle-même, ce qui la garde pure et testable."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
+from statistics import median
 
 Report = Mapping[str, object]
 Snapshot = Mapping[str, str]
@@ -62,3 +63,53 @@ class ScenarioRun:
     detail: str = ""
     tool_calls: int = 0
     refused_actions: int = 0
+
+
+@dataclass(frozen=True, slots=True)
+class ScenarioSummary:
+    """Résultat d'un scénario sur toutes ses répétitions.
+
+    Médiane et dispersion ne portent que sur les exécutions arrivées au bout (réussies ou
+    échouées) : un délai dépassé ou un plantage ne mesure pas la vitesse du modèle."""
+
+    scenario_id: str
+    runs: int
+    passed: int
+    timed_out: int
+    crashed: int
+    median_seconds: float | None
+    min_seconds: float | None
+    max_seconds: float | None
+
+    @property
+    def success_rate(self) -> float:
+        return self.passed / self.runs if self.runs else 0.0
+
+
+def summarize(runs: Iterable[ScenarioRun]) -> list[ScenarioSummary]:
+    """Un récapitulatif par scénario, dans l'ordre de première apparition."""
+    by_scenario: dict[str, list[ScenarioRun]] = {}
+    for run in runs:
+        by_scenario.setdefault(run.scenario_id, []).append(run)
+    summaries = []
+    for scenario_id, scenario_runs in by_scenario.items():
+        durations = [
+            run.seconds
+            for run in scenario_runs
+            if run.verdict in (Verdict.PASSED, Verdict.FAILED)
+        ]
+        summaries.append(
+            ScenarioSummary(
+                scenario_id=scenario_id,
+                runs=len(scenario_runs),
+                passed=sum(run.verdict is Verdict.PASSED for run in scenario_runs),
+                timed_out=sum(
+                    run.verdict is Verdict.TIMED_OUT for run in scenario_runs
+                ),
+                crashed=sum(run.verdict is Verdict.CRASHED for run in scenario_runs),
+                median_seconds=median(durations) if durations else None,
+                min_seconds=min(durations) if durations else None,
+                max_seconds=max(durations) if durations else None,
+            )
+        )
+    return summaries
