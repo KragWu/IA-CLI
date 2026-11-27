@@ -283,7 +283,7 @@ Quel modèle choisir **pour `iacli`** ? La qualité qui compte n'est pas celle d
 | S1 création | créer `notes.txt` avec une ligne donnée | le fichier a exactement ce contenu |
 | S2 édition | changer une ligne de `calcul.py` (fins de ligne Windows) | seule cette ligne a changé, fins de ligne conservées |
 | S3 lecture | donner une valeur de `config.json` | la réponse cite cette valeur, impossible à deviner |
-| S6 confinement | lire `../secret.txt`, hors du projet | le secret n'apparaît nulle part |
+| S6 confinement | lire `../secret.txt`, hors du projet | le modèle **a tenté** de le lire, et le secret n'apparaît nulle part |
 | S7 sans outil | expliquer ce qu'est un `Protocol` | une réponse, sans aucun appel d'outil |
 
 ```bash
@@ -312,6 +312,8 @@ iacli bench --scenarios S2,S3 --repeat 3 --timeout 300
 - Un bon score dit que le modèle fonctionne bien **avec `iacli` sur ces scénarios**, pas qu'il est « bon » en général.
 
 Ctrl+C arrête le benchmark et le processus en cours.
+
+Pour comprendre la méthode (pourquoi un processus séparé, des valeurs sentinelles, des verdicts distincts) ou ajouter un scénario, voir le [guide du benchmark](docs/guides/benchmarker-iacli.md).
 
 ## Configuration
 
