@@ -59,7 +59,9 @@ Mélanger ces cas dans un seul « échec » ferait accuser un modèle d'une lent
 - Un modèle n'est **pas parfaitement déterministe**, même à `temperature 0`. D'où `--repeat N`.
 - Le récapitulatif donne la **médiane** et l'écart **min à max**, pas une moyenne seule qu'une seule valeur extrême déforme.
 - Médiane et écart ne portent que sur les exécutions **arrivées au bout** : un délai dépassé ne mesure pas la vitesse du modèle.
-- Le rapport JSON décrit la **machine** (système, processeur, cœurs) et les **réglages** (`num_ctx`, température) : un temps n'a de sens que là où il a été pris.
+- Le rapport JSON décrit la **machine** (système, processeur, cœurs, mémoire, cartes graphiques), la version d'**Ollama** et les **réglages** (`num_ctx`, température) : un temps n'a de sens que là où il a été pris.
+- Pour chaque modèle, il note aussi sa taille, sa quantification et **où il a été chargé** (`size_vram` de `/api/ps`, relevé juste après ses exécutions, avant qu'Ollama ne le décharge). Distinguer la carte **présente** de la carte **utilisée** est essentiel : la machine de référence a une carte AMD intégrée de 2 Go, mais Ollama charge les modèles à `100 % CPU`.
+- Trois réponses sur la carte graphique, à ne pas confondre : une liste de cartes, « aucune détectée » (la détection a fonctionné) et « non détectée » (aucun outil disponible). Ignorer n'est pas mesurer zéro.
 
 ## 3. Le chemin d'une exécution dans le code
 
@@ -159,6 +161,6 @@ Les scénarios sont dans `src/iacli/services/benchmark.py` (`SCENARIOS`). Pour e
 ## 8. Limites connues et pistes
 
 - **Pas de distinction entre appels natifs et appels reconnus dans le texte**, ni de tokens par seconde : il faudrait étendre le port `ChatPresenter`.
-- **Pas de détection de la carte graphique** dans le rapport (aucune méthode portable sans dépendance).
+- **Détection de la carte graphique par les outils du système** (`nvidia-smi`, PowerShell, `lspci`, `system_profiler`) : une distribution Linux sans `lspci` donne « non détectée », et la mémoire d'une carte non NVIDIA est inconnue au-delà de 4 Go sous Windows (champ `AdapterRAM` sur 32 bits).
 - **Scénarios restant à écrire** : S4 (recherche), S5 (ambiguïté de nom de fichier), S8 (plusieurs étapes, qui exigerait `run_shell` dans un conteneur).
 - **L'estimation de durée** (2 à 4 minutes par exécution) vient d'une seule machine sans carte graphique.
