@@ -54,6 +54,15 @@ class OllamaGateway(Protocol):
         """Informations annoncées par Ollama ; les champs inconnus valent None."""
         ...
 
+    def version(self) -> str:
+        """Version du serveur Ollama."""
+        ...
+
+    def running_models(self) -> list[dict]:
+        """Modèles chargés en mémoire, tels que les décrit Ollama (`name`, `size`,
+        `size_vram`, `context_length`…)."""
+        ...
+
     def remote_model_size(self, model: str) -> int:
         """Taille totale en octets du modèle dans le registre (`OSError` de code 404 s'il n'existe pas)."""
         ...

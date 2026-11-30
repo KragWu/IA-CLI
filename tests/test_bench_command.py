@@ -9,6 +9,7 @@ import pytest
 from iacli.cli import build_parser, handle_bench, parse_arguments
 from iacli.domain.benchmark import RunResult
 from iacli.domain.config import ConfigurationState, OllamaSettings
+from iacli.domain.models import ModelInfo
 
 
 def test_bench_has_sensible_defaults():
@@ -85,6 +86,15 @@ def _wire(tmp_path, monkeypatch, *, installed=("qwen3:8b",), warnings=()):
         def installed_models(self):
             return set(installed)
 
+        def version(self):
+            return "0.40.19"
+
+        def running_models(self):
+            return [{"name": "qwen3:8b", "size": 6, "size_vram": 0}]
+
+        def model_info(self, model):
+            return ModelInfo(parameter_size="8.2B", quantization="Q4_K_M")
+
     calls = []
 
     class FakeRunner:
@@ -102,6 +112,15 @@ def _wire(tmp_path, monkeypatch, *, installed=("qwen3:8b",), warnings=()):
     )
     monkeypatch.setattr(
         "iacli.infrastructure.benchmark_runner.SubprocessPromptRunner", FakeRunner
+    )
+    monkeypatch.setattr(
+        "iacli.infrastructure.benchmark_runner.describe_machine",
+        lambda: {
+            "system": "Windows",
+            "cpu_count": 8,
+            "gpus": [],
+            "gpu_detection": None,
+        },
     )
     return calls
 
@@ -174,7 +193,23 @@ def test_bench_writes_the_json_report(tmp_path, monkeypatch):
     assert [model["model"] for model in report["models"]] == ["qwen3:8b", "mistral"]
     assert report["settings"] == {"num_ctx": 8000, "temperature": 0}
     assert "system" in report["machine"]
+    assert report["ollama"] == "0.40.19"
+    assert report["models"][0]["details"]["placement"] == "100 % CPU"
+    assert report["models"][0]["details"]["quantization"] == "Q4_K_M"
     assert report["models"][0]["scenarios"][0]["passed"] == 1
+
+
+def test_bench_shows_the_machine_and_where_each_model_ran(
+    tmp_path, monkeypatch, capsys
+):
+    _wire(tmp_path, monkeypatch)
+
+    handle_bench(_args(tmp_path))
+
+    out = capsys.readouterr().out
+    assert "carte graphique : non détectée" in out
+    assert "Ollama 0.40.19" in out
+    assert "100 % CPU" in out
 
 
 def test_a_missing_model_stops_before_any_run(tmp_path, monkeypatch):

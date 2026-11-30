@@ -15,9 +15,10 @@ from iacli.domain.benchmark import (
     ScenarioRun,
     Snapshot,
     Verdict,
+    describe_placement,
     summarize,
 )
-from iacli.services.ports import BenchmarkWorkspaces, PromptRunner
+from iacli.services.ports import BenchmarkWorkspaces, OllamaGateway, PromptRunner
 
 DEFAULT_TIMEOUT = 600.0
 
@@ -267,6 +268,50 @@ def run_benchmark(
     return runs
 
 
+def ollama_version(gateway: OllamaGateway) -> str | None:
+    """Version d'Ollama, None si elle est inconnue : elle ne doit jamais faire échouer
+    un benchmark déjà joué."""
+    try:
+        return gateway.version()
+    except (OSError, ValueError):
+        return None
+
+
+def _int_or_none(value: object) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def model_details(gateway: OllamaGateway, model: str) -> dict[str, object]:
+    """Taille, quantification et emplacement (processeur ou carte graphique) du modèle.
+
+    À appeler juste après ses exécutions, tant qu'Ollama le garde en mémoire (5 min par
+    défaut) : un modèle déchargé a un emplacement inconnu (None), jamais deviné. Une
+    erreur d'Ollama donne des valeurs inconnues au lieu de faire perdre le rapport."""
+    try:
+        info = gateway.model_info(model)
+        running = gateway.running_models()
+    except (OSError, ValueError):
+        info, running = None, []
+    loaded = next(
+        (
+            entry
+            for entry in running
+            if model in (entry.get("name"), entry.get("model"))
+        ),
+        {},
+    )
+    size = _int_or_none(loaded.get("size"))
+    vram = _int_or_none(loaded.get("size_vram"))
+    return {
+        "parameter_size": info.parameter_size if info else None,
+        "quantization": info.quantization if info else None,
+        "size_bytes": size,
+        "vram_bytes": vram,
+        "placement": describe_placement(size, vram),
+        "context_length": _int_or_none(loaded.get("context_length")),
+    }
+
+
 def build_report(
     results: Mapping[str, Sequence[ScenarioRun]],
     *,
@@ -276,6 +321,8 @@ def build_report(
     machine: Mapping[str, object],
     version: str,
     date: str,
+    ollama: str | None = None,
+    model_details: Mapping[str, Mapping[str, object]] | None = None,
 ) -> dict[str, object]:
     """Rapport JSON du benchmark (`iacli bench --output`).
 
@@ -312,9 +359,11 @@ def build_report(
                     ],
                 }
             )
-        models.append({"model": model, "scenarios": scenarios})
+        details = dict((model_details or {}).get(model, {}))
+        models.append({"model": model, "details": details, "scenarios": scenarios})
     return {
         "iacli": version,
+        "ollama": ollama,
         "date": date,
         "machine": dict(machine),
         "settings": dict(settings),

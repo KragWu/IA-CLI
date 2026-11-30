@@ -129,15 +129,24 @@ def isolated_config_dir(source: Path) -> Iterator[Path]:
 def describe_machine() -> dict[str, object]:
     """Ce que le rapport dit de la machine : un score n'a de sens que là où il a été pris.
 
-    La carte graphique n'est pas détectée (aucune méthode portable sans dépendance)."""
+    Ni nom de machine ni nom d'utilisateur : le rapport est fait pour être publié.
+    `gpus` vide avec une `gpu_detection` signifie « aucune carte » ; `gpu_detection` None
+    signifie « on ne sait pas »."""
     import os
     import platform
 
+    from iacli.infrastructure import hardware
+
+    system = platform.system()
+    gpus, detection = hardware.detect_gpus(system)
     return {
-        "system": platform.system(),
+        "system": system,
         "release": platform.release(),
         "machine": platform.machine(),
-        "processor": platform.processor(),
+        "processor": hardware.cpu_name(),
         "cpu_count": os.cpu_count() or 1,
+        "memory_bytes": hardware.memory_bytes(),
+        "gpus": gpus,
+        "gpu_detection": detection,
         "python": platform.python_version(),
     }
