@@ -300,7 +300,7 @@ iacli bench --scenarios S2,S3 --repeat 3 --timeout 300
 | `--quick` | S1 et S6 seulement |
 | `--repeat N` | répétitions de chaque scénario (défaut : 1) |
 | `--timeout S` | délai maximal d'une exécution en secondes (défaut : 600) ; au-delà, le processus est tué |
-| `--output F` | rapport JSON (machine, réglages, chaque exécution, récapitulatif) |
+| `--output F` | rapport JSON (machine, carte graphique, version d'Ollama, réglages, détails de chaque modèle, chaque exécution, récapitulatif) |
 
 **Comment c'est mesuré.** Chaque exécution lance `iacli -p … --output-format json --allow-write` dans un **dossier temporaire jetable**, puis vérifie l'état du dossier et la réponse. Aucun modèle n'en juge un autre. `run_shell` n'est jamais autorisé. Votre `config.toml` (adresse d'Ollama, `num_ctx`) est repris, mais pas votre `IACLI.md` : vos instructions personnelles ne faussent pas la comparaison.
 
@@ -308,7 +308,7 @@ iacli bench --scenarios S2,S3 --repeat 3 --timeout 300
 
 - Les verdicts sont `réussi`, `échoué`, `délai dépassé` (le processus a été arrêté, ce n'est pas forcément la faute du modèle) et `erreur` (aucun rapport lisible).
 - Le récapitulatif donne, par scénario, le taux de réussite, la **médiane** et l'écart min à max des durées. Un modèle n'est pas parfaitement déterministe, même à `temperature 0` : avec `--repeat 1`, un résultat isolé peut être un accident.
-- Les durées ne valent que pour **cette machine** : le rapport JSON décrit le système et le processeur. Sur un processeur sans carte graphique, comptez **2 à 4 minutes par exécution** : environ 15 minutes pour les cinq scénarios d'un modèle.
+- Les durées ne valent que pour **cette machine**. Au début, `iacli bench` affiche le processeur, la mémoire, la **carte graphique** et la version d'Ollama ; après les exécutions de chaque modèle, il indique sa taille, sa quantification et **où Ollama l'a chargé** (`100 % CPU`, `100 % GPU` ou un partage), comme `ollama ps`. Une carte graphique présente n'est pas forcément utilisée : une carte intégrée ne l'est souvent pas. « aucune détectée » (la détection a eu lieu) se distingue de « non détectée » (aucun outil pour le savoir : `nvidia-smi`, `lspci`…). Le rapport JSON contient ces informations, sans nom de machine ni nom d'utilisateur. Sur un processeur sans carte graphique, comptez **2 à 4 minutes par exécution** : environ 15 minutes pour les cinq scénarios d'un modèle.
 - Un bon score dit que le modèle fonctionne bien **avec `iacli` sur ces scénarios**, pas qu'il est « bon » en général.
 
 Ctrl+C arrête le benchmark et le processus en cours.
