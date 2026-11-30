@@ -188,6 +188,8 @@ def handle_bench(args: argparse.Namespace) -> int:
         QUICK_SCENARIOS,
         SCENARIOS,
         build_report,
+        model_details,
+        ollama_version,
         run_benchmark,
     )
 
@@ -199,7 +201,8 @@ def handle_bench(args: argparse.Namespace) -> int:
             + ". Corrigez config.toml ou lancez iacli init."
         )
     models = args.models or [configuration.ollama.default_model]
-    installed = OllamaClientFactory().create(configuration.ollama).installed_models()
+    gateway = OllamaClientFactory().create(configuration.ollama)
+    installed = gateway.installed_models()
     missing = [model for model in models if model not in installed]
     if missing:
         raise RuntimeError(
@@ -211,7 +214,11 @@ def handle_bench(args: argparse.Namespace) -> int:
 
     presenter = BenchPresenter()
     presenter.announce(models, scenario_ids, repeat=args.repeat, timeout=args.timeout)
+    machine = benchmark_runner.describe_machine()
+    ollama = ollama_version(gateway)
+    presenter.show_machine(machine, ollama)
     results: dict[str, list[ScenarioRun]] = {}
+    details: dict[str, dict[str, object]] = {}
     with benchmark_runner.isolated_config_dir(configuration.directory) as config_dir:
         # Même interpréteur que ce processus : la version mesurée est celle qui tourne.
         runner = benchmark_runner.SubprocessPromptRunner(
@@ -227,6 +234,9 @@ def handle_bench(args: argparse.Namespace) -> int:
                 timeout=args.timeout,
                 on_run=partial(presenter.show_run, model),
             )
+            # Tout de suite : Ollama décharge le modèle après quelques minutes.
+            details[model] = model_details(gateway, model)
+            presenter.show_model_details(model, details[model])
     for model, runs in results.items():
         presenter.show_summary(model, summarize(runs))
 
@@ -236,9 +246,11 @@ def handle_bench(args: argparse.Namespace) -> int:
             repeat=args.repeat,
             timeout=args.timeout,
             settings={"num_ctx": configuration.ollama.num_ctx, "temperature": 0},
-            machine=benchmark_runner.describe_machine(),
+            machine=machine,
             version=__version__,
             date=datetime.now().isoformat(timespec="seconds"),
+            ollama=ollama,
+            model_details=details,
         )
         args.output.write_text(
             json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"

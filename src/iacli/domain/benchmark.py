@@ -113,3 +113,18 @@ def summarize(runs: Iterable[ScenarioRun]) -> list[ScenarioSummary]:
             )
         )
     return summaries
+
+
+def describe_placement(size: int | None, size_vram: int | None) -> str | None:
+    """Où le modèle est chargé, comme le dit `ollama ps` (« 100 % CPU », « 62 % CPU /
+    38 % GPU »). C'est ce qui explique le plus les écarts de durée entre deux machines.
+
+    None quand Ollama ne le dit pas (modèle déjà déchargé, champ absent)."""
+    if size is None or size_vram is None or size <= 0:
+        return None
+    if size_vram <= 0:
+        return "100 % CPU"
+    if size_vram >= size:
+        return "100 % GPU"
+    gpu = round(size_vram * 100 / size)
+    return f"{100 - gpu} % CPU / {gpu} % GPU"

@@ -236,8 +236,13 @@ def test_an_interruption_kills_the_child_process(tmp_path, monkeypatch):
     assert started[0].poll() is not None, "le processus fils ne doit pas survivre"
 
 
-def test_the_machine_description_says_where_the_measures_were_taken():
+def test_the_machine_description_says_where_the_measures_were_taken(monkeypatch):
     from iacli.infrastructure.benchmark_runner import describe_machine
+
+    # Aucun outil système lancé : la détection de la carte graphique est testée à part.
+    monkeypatch.setattr(
+        "iacli.infrastructure.hardware.run_command", lambda _command: None
+    )
 
     machine = describe_machine()
 
@@ -247,6 +252,10 @@ def test_the_machine_description_says_where_the_measures_were_taken():
         "machine",
         "processor",
         "cpu_count",
+        "memory_bytes",
+        "gpus",
+        "gpu_detection",
         "python",
     }
     assert machine["cpu_count"] >= 1
+    assert isinstance(machine["gpus"], list)

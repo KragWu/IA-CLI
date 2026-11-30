@@ -1,7 +1,7 @@
 """Affichage de `iacli bench` (ADR 0017) : annonce avec estimation, une ligne par exécution
 dès qu'elle est jugée, puis un tableau récapitulatif par modèle."""
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from iacli.domain.benchmark import ScenarioRun, ScenarioSummary
 from iacli.domain.status import format_duration
@@ -14,6 +14,29 @@ CPU_MINUTES_PER_RUN = (2, 4)
 
 def _duration(seconds: float | None) -> str:
     return "-" if seconds is None else format_duration(seconds)
+
+
+def _gigabytes(value: object) -> str | None:
+    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+        return None
+    return f"{value / 1024**3:.1f} Go".replace(".", ",")
+
+
+def _graphics_cards(machine: Mapping[str, object]) -> str:
+    """« aucune détectée » et « non détectée » ne disent pas la même chose : la première
+    est une mesure, la seconde un aveu d'ignorance."""
+    gpus = machine.get("gpus")
+    cards = []
+    for gpu in gpus if isinstance(gpus, list) else []:
+        if isinstance(gpu, Mapping):
+            memory = _gigabytes(gpu.get("memory_bytes"))
+            name = safe(str(gpu.get("name")))
+            cards.append(f"{name} ({memory})" if memory else name)
+    if cards:
+        return ", ".join(cards)
+    if machine.get("gpu_detection"):
+        return "aucune détectée"
+    return "non détectée (aucun outil de détection disponible)"
 
 
 class BenchPresenter:
@@ -41,6 +64,36 @@ class BenchPresenter:
             f"(bien moins avec une carte graphique) ; délai maximal par exécution : "
             f"{timeout:.0f} s."
         )
+
+    def show_machine(self, machine: Mapping[str, object], ollama: str | None) -> None:
+        parts = [safe(str(machine.get("processor") or "processeur inconnu"))]
+        cpu_count = machine.get("cpu_count")
+        if isinstance(cpu_count, int):
+            parts.append(f"{cpu_count} cœurs logiques")
+        memory = _gigabytes(machine.get("memory_bytes"))
+        if memory:
+            parts.append(f"{memory} de mémoire")
+        self._output(f"Machine : {', '.join(parts)}")
+        self._output(f"  carte graphique : {_graphics_cards(machine)}")
+        self._output(f"  Ollama {safe(ollama) if ollama else 'version inconnue'}")
+
+    def show_model_details(self, model: str, details: Mapping[str, object]) -> None:
+        placement = details.get("placement")
+        facts = [
+            safe(str(value))
+            for value in (details.get("parameter_size"), details.get("quantization"))
+            if value
+        ]
+        size = _gigabytes(details.get("size_bytes"))
+        if size:
+            facts.append(f"{size} en mémoire")
+        where = (
+            f"chargé à {placement}"
+            if placement
+            else "emplacement inconnu (modèle déjà déchargé par Ollama)"
+        )
+        described = f" ({', '.join(facts)})" if facts else ""
+        self._output(f"[{safe(model)}]{described} : {where}")
 
     def show_run(self, model: str, run: ScenarioRun) -> None:
         detail = f" : {safe(run.detail)}" if run.detail else ""

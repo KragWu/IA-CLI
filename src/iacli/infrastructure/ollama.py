@@ -11,6 +11,10 @@ from iacli.domain.events import DownloadProgress
 from iacli.domain.models import ModelInfo
 
 
+def _text_or_none(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
 class OllamaClient:
     """Implémente le port `OllamaGateway`.
 
@@ -130,6 +134,8 @@ class OllamaClient:
         if not isinstance(payload, dict):
             raise ValueError("La réponse Ollama /api/show est invalide.")
         capabilities = payload.get("capabilities")
+        details = payload.get("details")
+        details = details if isinstance(details, dict) else {}
         return ModelInfo(
             capabilities=(
                 frozenset(item for item in capabilities if isinstance(item, str))
@@ -137,7 +143,30 @@ class OllamaClient:
                 else None
             ),
             context_length=self._context_length(payload),
+            parameter_size=_text_or_none(details.get("parameter_size")),
+            quantization=_text_or_none(details.get("quantization_level")),
         )
+
+    def version(self) -> str:
+        """Version du serveur Ollama (`GET /api/version`)."""
+        with self.urlopen(
+            Request(f"{self.base_url}/api/version"), timeout=5
+        ) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        version = payload.get("version") if isinstance(payload, dict) else None
+        if not isinstance(version, str):
+            raise ValueError("La réponse Ollama /api/version est invalide.")
+        return version
+
+    def running_models(self) -> list[dict]:
+        """Modèles chargés en mémoire (`GET /api/ps`) : taille, part sur la carte
+        graphique (`size_vram`), contexte réellement alloué."""
+        with self.urlopen(Request(f"{self.base_url}/api/ps"), timeout=5) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+        models = payload.get("models", []) if isinstance(payload, dict) else None
+        if not isinstance(models, list):
+            raise ValueError("La réponse Ollama /api/ps est invalide.")
+        return [model for model in models if isinstance(model, dict)]
 
     @staticmethod
     def _context_length(payload: dict) -> int | None:
