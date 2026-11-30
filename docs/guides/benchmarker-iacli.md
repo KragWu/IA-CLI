@@ -130,7 +130,7 @@ Mesure réelle du 26 novembre 2026 (Windows, processeur seul, une répétition, 
 Comment le lire **sans se tromper** :
 
 - **Une répétition ne prouve rien d'un succès isolé.** Pour choisir un modèle, relancez avec `--repeat 3` sur les candidats.
-- **Les durées ne voyagent pas.** Avec une carte graphique, tout est plusieurs fois plus rapide ; l'ordre entre modèles peut changer.
+- **Les durées ne voyagent pas.** Avec une carte graphique, tout est plusieurs fois plus rapide ; l'ordre entre modèles peut changer. Pour comparer des machines, suivre le [protocole de mesure](../mesures/protocole.md) : les [fiches par machine](../mesures/README.md) en sont le résultat.
 - **Un bon score dit « ce modèle marche bien avec `iacli` sur ces scénarios »**, pas « ce modèle est bon ».
 - **Lisez le détail des échecs** : « fichier absent » (rien fait), « fins de ligne changées » (presque bon), « valeur non citée » (n'a pas lu) ne racontent pas la même histoire.
 
