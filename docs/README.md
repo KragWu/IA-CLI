@@ -8,6 +8,7 @@ Ce dossier raconte **comment et pourquoi** `iacli` est construit, en plus du *qu
 | [`analyses/`](analyses/) | Analyses : état du tableau de suivi, écarts, priorités |
 | [`revues/`](revues/) | Revues statiques datées du code |
 | [`guides/`](guides/) | Guides pratiques : comment faire, et pourquoi ainsi |
+| [`mesures/`](mesures/) | Mesures réelles par machine : protocole, fiches, tableau comparatif |
 
 ## Parcours de lecture conseillé
 
@@ -22,7 +23,7 @@ L'ordre suit celui dans lequel les questions se posent quand on construit une CL
 
 Un exemple de diagnostic pas à pas : l'[analyse du test Textual instable](analyses/2026-11-23-test-textual-instable.md).
 
-Pour mesurer un modèle avec `iacli` : le [guide du benchmark](guides/benchmarker-iacli.md) (principes, chemin dans le code, lecture des résultats, ajout d'un scénario en TDD, et l'histoire d'un scénario qui réussissait pour une mauvaise raison).
+Pour mesurer un modèle avec `iacli` : le [guide du benchmark](guides/benchmarker-iacli.md) (principes, chemin dans le code, lecture des résultats, ajout d'un scénario en TDD, et l'histoire d'un scénario qui réussissait pour une mauvaise raison). Pour savoir ce qu'`iacli` donne sur une machine précise : les [mesures par machine](mesures/README.md) et leur [protocole](mesures/protocole.md).
 
 Puis, pour le recul : la [méthode de travail](analyses/2026-11-23-methode-de-travail.md) (la boucle revue → plan → TDD → commit), l'[état du tableau de suivi](analyses/2026-11-23-etat-du-tableau-github.md) et la [revue statique](revues/2026-11-23-revue-statique.md).
 

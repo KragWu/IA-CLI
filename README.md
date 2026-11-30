@@ -313,7 +313,7 @@ iacli bench --scenarios S2,S3 --repeat 3 --timeout 300
 
 Ctrl+C arrête le benchmark et le processus en cours.
 
-Pour comprendre la méthode (pourquoi un processus séparé, des valeurs sentinelles, des verdicts distincts) ou ajouter un scénario, voir le [guide du benchmark](docs/guides/benchmarker-iacli.md).
+Pour comprendre la méthode (pourquoi un processus séparé, des valeurs sentinelles, des verdicts distincts) ou ajouter un scénario, voir le [guide du benchmark](docs/guides/benchmarker-iacli.md). Pour savoir ce qu'`iacli` donne sur une machine semblable à la vôtre, voir les [mesures par machine](docs/mesures/README.md).
 
 ## Configuration
 
