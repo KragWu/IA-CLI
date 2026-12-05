@@ -160,6 +160,9 @@ Les scénarios sont dans `src/iacli/services/benchmark.py` (`SCENARIOS`). Pour e
 
 ## 8. Limites connues et pistes
 
+- **La mémoire libre est une estimation de départ** : une autre application peut la prendre pendant la mesure. Sur macOS, elle n'est pas relevée.
+- **Une mesure interrompue ne se reprend pas** : le rapport partiel se lit, mais il faut tout relancer pour une fiche. Le benchmark l'a appris à ses dépens le 5 décembre 2026 (voir l'[ADR 0017](../adr/0017-benchmark-de-modeles.md)) : *une mesure de deux heures doit supposer qu'elle sera interrompue*.
+
 - **Pas de distinction entre appels natifs et appels reconnus dans le texte**, ni de tokens par seconde : il faudrait étendre le port `ChatPresenter`.
 - **Détection de la carte graphique par les outils du système** (`nvidia-smi`, PowerShell, `lspci`, `system_profiler`) : une distribution Linux sans `lspci` donne « non détectée », et la mémoire d'une carte non NVIDIA est inconnue au-delà de 4 Go sous Windows (champ `AdapterRAM` sur 32 bits).
 - **Scénarios restant à écrire** : S4 (recherche), S5 (ambiguïté de nom de fichier), S8 (plusieurs étapes, qui exigerait `run_shell` dans un conteneur).

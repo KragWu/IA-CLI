@@ -178,3 +178,15 @@ Deux distinctions guident ce choix :
 2. **« Aucune » ou « inconnue ».** Une liste vide avec une méthode de détection veut dire « aucune carte » ; sans méthode, « on ne sait pas ». Le benchmark affiche « aucune détectée » ou « non détectée ».
 
 Ces informations ne font jamais échouer un benchmark : une erreur d'Ollama donne des valeurs inconnues, pas un rapport perdu après une heure de mesures. Le rapport ne contient ni nom de machine ni nom d'utilisateur, pour pouvoir être publié.
+
+## Mesure interrompue et corrections (2026-12-05)
+
+La première mesure de référence (3 modèles, 3 répétitions) a été tuée faute de mémoire après 19 exécutions sur 45 : `qwen3:8b` (6,7 Go) était encore chargé quand `qwen2.5-coder:7b` (5,5 Go) l'a rejoint, soit 12,2 Go sur 13,7, avec un éditeur de code et d'autres applications ouverts. Le rapport, écrit à la fin seulement, a été perdu ; seule la sortie console a gardé les résultats.
+
+| Défaut | Correction |
+|---|---|
+| Ollama garde un modèle en mémoire après usage | chaque modèle est déchargé (`keep_alive` 0) après ses exécutions, même en cas d'interruption, et avant le départ s'il était déjà chargé ; les autres modèles de l'utilisateur ne sont pas touchés |
+| Tout est perdu à l'interruption | le rapport est réécrit après **chaque exécution**, en remplaçant le fichier d'un coup, avec `complete: false` tant que le benchmark n'est pas fini ; un chemin impossible à écrire échoue avant la première exécution |
+| Rien n'annonce que la mémoire manquera | la mémoire libre est relevée au départ (`available_memory_bytes`) et un avertissement signale les modèles dont le besoin estimé (1,3 fois leur fichier) la dépasse. C'est un avertissement, pas un refus : sur une carte graphique, le modèle n'occupe pas la mémoire vive |
+
+Essai réel du déchargement (`qwen2.5-coder:7b`) : mémoire libre 9,7 Go, 4,8 Go modèle chargé, 9,7 Go après déchargement.

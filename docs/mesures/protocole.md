@@ -15,6 +15,7 @@ Une durée dépend de beaucoup plus que du modèle. Chaque règle ci-dessous neu
 | Mise en veille | la mesure s'arrête | désactiver la veille pendant la durée de la mesure |
 | `num_ctx` différent | un contexte plus grand ralentit le modèle et prend plus de mémoire | `num_ctx = 8000` pour tous |
 | `IACLI.md` personnel | change les réponses | déjà neutralisé par `iacli bench` (fichier vide) |
+| Deux modèles en mémoire à la fois | la mémoire manque, Windows ou Linux se rabat sur le disque, le benchmark peut être tué | `iacli bench` décharge chaque modèle avant de passer au suivant |
 | Chargement du modèle en mémoire | la première exécution d'un modèle est plus lente | `--repeat 3` et la **médiane** |
 | Un succès ou un échec accidentel | un modèle n'est pas parfaitement déterministe | `--repeat 3` |
 
@@ -54,7 +55,9 @@ Sur le dernier point : Ollama garde un modèle chargé quelques minutes après u
 
 - **Secteur branché** pour un portable. Noter le mode d'alimentation (Windows : `powercfg /getactivescheme` ; il n'est pas nécessaire de le changer, mais il faut le noter).
 - **Veille désactivée** pour environ deux heures (sur processeur seul ; bien moins avec une carte graphique).
-- **Applications lourdes fermées** : navigateur avec beaucoup d'onglets, compilation, machine virtuelle, jeu.
+- **Applications lourdes fermées** : navigateur avec beaucoup d'onglets, éditeur de code, compilation, machine virtuelle ou conteneurs, jeu.
+- **Lancer depuis un terminal indépendant**, pas depuis un éditeur ni un assistant de code : ils consomment de la mémoire et peuvent interrompre la commande quand elle manque.
+- **Assez de mémoire libre.** `iacli bench` l'affiche au départ et avertit quand un modèle risque de ne pas tenir (environ 1,3 fois la taille de son fichier). Sur processeur seul, ne pas lancer tant que cet avertissement apparaît.
 - **Ne pas utiliser la machine** pendant la mesure.
 
 ## 3. Lancer
@@ -68,6 +71,8 @@ iacli bench --config-dir bench-config \
 Cela fait 45 exécutions : 3 modèles, 5 scénarios, 3 répétitions. Durée constatée sur processeur seul : **environ 1 h 30 à 2 h**. Avec une carte graphique utilisée, beaucoup moins.
 
 Au début, `iacli bench` affiche la machine telle qu'il l'a détectée (processeur, mémoire, **carte graphique**, version d'Ollama). Après chaque modèle, il affiche **où Ollama l'a chargé** : `100 % CPU`, `100 % GPU` ou un partage. **Vérifiez ces deux lignes** : une carte graphique présente n'est pas forcément utilisée (pilote manquant, carte intégrée non prise en charge, modèle trop gros pour sa mémoire).
+
+Le rapport est **réécrit après chaque exécution**. S'il est interrompu (`Ctrl+C`, coupure, mémoire), il garde les exécutions terminées, avec `"complete": false`. Un rapport incomplet n'entre pas dans le tableau comparatif : il sert à comprendre ce qui s'est passé. Relancer avec un autre nom de fichier pour ne pas l'écraser.
 
 ## 4. Noter ce que le rapport ne sait pas
 
