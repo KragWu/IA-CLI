@@ -72,7 +72,7 @@ Cela fait 45 exécutions : 3 modèles, 5 scénarios, 3 répétitions. Durée con
 
 Au début, `iacli bench` affiche la machine telle qu'il l'a détectée (processeur, mémoire, **carte graphique**, version d'Ollama). Après chaque modèle, il affiche **où Ollama l'a chargé** : `100 % CPU`, `100 % GPU` ou un partage. **Vérifiez ces deux lignes** : une carte graphique présente n'est pas forcément utilisée (pilote manquant, carte intégrée non prise en charge, modèle trop gros pour sa mémoire).
 
-Le rapport est **réécrit après chaque exécution**. S'il est interrompu (`Ctrl+C`, coupure, mémoire), il garde les exécutions terminées, avec `"complete": false`. Un rapport incomplet n'entre pas dans le tableau comparatif : il sert à comprendre ce qui s'est passé. Relancer avec un autre nom de fichier pour ne pas l'écraser.
+Le rapport est **réécrit après chaque exécution**. S'il est interrompu (`Ctrl+C`, coupure, mémoire), il garde les exécutions terminées, avec `"complete": false`. Un rapport incomplet ne donne au mieux qu'une ligne marquée *provisoire* dans le tableau comparatif, et seulement pour les modèles qui ont **toutes** leurs exécutions ; sinon il sert à comprendre ce qui s'est passé. Relancer avec un autre nom de fichier pour ne pas l'écraser.
 
 ## 4. Noter ce que le rapport ne sait pas
 
@@ -87,6 +87,6 @@ Le rapport JSON est fait pour être publié : il ne contient ni nom de machine n
 
 ## 5. Transmettre
 
-Gardez le fichier `rapport.json` **tel quel**, sans le modifier : c'est la preuve de chaque chiffre de la fiche. Joignez-y les notes de l'étape 4. La fiche se rédige à partir de ces deux éléments, selon le [gabarit](gabarit-machine.md), dans un dossier `docs/mesures/<AAAA-MM>-<type>-<processeur>-<cpu|gpu>/`, par exemple `2026-11-portable-ryzen7-4750u-cpu/`.
+Gardez le fichier `rapport.json` **tel quel**, sans le modifier : c'est la preuve de chaque chiffre de la fiche. La sortie console peut l'accompagner (`console.txt` ; l'extension `.log` est ignorée par Git). Joignez-y les notes de l'étape 4. La fiche se rédige à partir de ces deux éléments, selon le [gabarit](gabarit-machine.md), dans un dossier `docs/mesures/<AAAA-MM>-<type>-<processeur>-<cpu|gpu>/`, par exemple `2026-11-portable-ryzen7-4750u-cpu/`.
 
 Le suffixe `cpu` ou `gpu` dit **où les modèles ont tourné**, pas ce que contient la machine : la machine de référence a une carte graphique intégrée, mais ses modèles tournent sur le processeur, donc `cpu`.
