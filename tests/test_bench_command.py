@@ -263,6 +263,21 @@ def test_an_interrupted_bench_keeps_the_finished_runs(tmp_path, monkeypatch):
     assert events[-1] == ("unload", "qwen3:8b"), "le modèle ne reste pas en mémoire"
 
 
+def test_an_interruption_keeps_the_details_of_the_finished_models(
+    tmp_path, monkeypatch
+):
+    # Mesure du 2026-12-05 : coupée au modèle suivant, le rapport avait perdu la taille et
+    # l'emplacement du modèle qui venait de finir.
+    _wire(tmp_path, monkeypatch, installed=("qwen3:8b", "mistral"), interrupt_after=1)
+    output = tmp_path / "rapport.json"
+
+    with pytest.raises(KeyboardInterrupt):
+        handle_bench(_args(tmp_path, models=["qwen3:8b", "mistral"], output=output))
+
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["models"][0]["details"]["placement"] == "100 % CPU"
+
+
 def test_a_finished_report_is_marked_complete(tmp_path, monkeypatch):
     _wire(tmp_path, monkeypatch)
     output = tmp_path / "rapport.json"

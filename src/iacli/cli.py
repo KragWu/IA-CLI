@@ -276,6 +276,7 @@ def handle_bench(args: argparse.Namespace) -> int:
                 # Tout de suite, tant que le modèle est encore chargé.
                 details[model] = model_details(gateway, model)
                 presenter.show_model_details(model, details[model])
+                save_report(complete=False)
             finally:
                 # Même interrompu : le modèle ne doit pas rester en mémoire.
                 if not release_model(gateway, model):
