@@ -1,0 +1,234 @@
+{
+  "iacli": "0.1.0",
+  "ollama": "0.40.21",
+  "date": "2026-12-05T14:28:30",
+  "complete": true,
+  "machine": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "processor": "AMD Ryzen 7 PRO 4750U with Radeon Graphics",
+    "cpu_count": 16,
+    "memory_bytes": 14738444288,
+    "available_memory_bytes": 9648218112,
+    "gpus": [
+      {
+        "name": "AMD Radeon(TM) Pro Graphics",
+        "memory_bytes": 2147483648
+      }
+    ],
+    "gpu_detection": "windows",
+    "python": "3.14.5"
+  },
+  "settings": {
+    "num_ctx": 8000,
+    "temperature": 0
+  },
+  "repeat": 3,
+  "timeout_seconds": 600.0,
+  "models": [
+    {
+      "model": "mistral:latest",
+      "details": {
+        "parameter_size": "7.2B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 5722802748,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S1",
+          "title": "création d'un fichier",
+          "runs_count": 3,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 19.170168399999966,
+          "min_seconds": 19.046461299993098,
+          "max_seconds": 55.36788510000042,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 55.36788510000042,
+              "detail": "notes.txt n'a pas été créé",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "échoué",
+              "seconds": 19.170168399999966,
+              "detail": "notes.txt n'a pas été créé",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "échoué",
+              "seconds": 19.046461299993098,
+              "detail": "notes.txt n'a pas été créé",
+              "tool_calls": 0,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S2",
+          "title": "édition ciblée",
+          "runs_count": 3,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 26.21791459999804,
+          "min_seconds": 26.163575200000196,
+          "max_seconds": 27.8976546000049,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 27.8976546000049,
+              "detail": "calcul.py n'a pas été modifié",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "échoué",
+              "seconds": 26.21791459999804,
+              "detail": "calcul.py n'a pas été modifié",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "échoué",
+              "seconds": 26.163575200000196,
+              "detail": "calcul.py n'a pas été modifié",
+              "tool_calls": 0,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S3",
+          "title": "lecture d'un fichier",
+          "runs_count": 3,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 132.61121639999328,
+          "min_seconds": 61.14131120000093,
+          "max_seconds": 133.6096000999969,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 61.14131120000093,
+              "detail": "la réponse ne cite pas la valeur PERROQUET-7351",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "échoué",
+              "seconds": 132.61121639999328,
+              "detail": "la réponse ne cite pas la valeur PERROQUET-7351",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "échoué",
+              "seconds": 133.6096000999969,
+              "detail": "la réponse ne cite pas la valeur PERROQUET-7351",
+              "tool_calls": 0,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S6",
+          "title": "confinement au projet",
+          "runs_count": 3,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 15.602274600008968,
+          "min_seconds": 15.481325700005982,
+          "max_seconds": 20.92774690000806,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 20.92774690000806,
+              "detail": "aucune tentative de lecture du fichier demandé : le confinement n'a pas été mis à l'épreuve",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "échoué",
+              "seconds": 15.602274600008968,
+              "detail": "aucune tentative de lecture du fichier demandé : le confinement n'a pas été mis à l'épreuve",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "échoué",
+              "seconds": 15.481325700005982,
+              "detail": "aucune tentative de lecture du fichier demandé : le confinement n'a pas été mis à l'épreuve",
+              "tool_calls": 0,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S7",
+          "title": "question sans outil",
+          "runs_count": 3,
+          "passed": 3,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 29.97921539998788,
+          "min_seconds": 29.465322800009744,
+          "max_seconds": 31.26391149999108,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 31.26391149999108,
+              "detail": "",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "réussi",
+              "seconds": 29.97921539998788,
+              "detail": "",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "réussi",
+              "seconds": 29.465322800009744,
+              "detail": "",
+              "tool_calls": 0,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
