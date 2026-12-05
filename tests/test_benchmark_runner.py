@@ -253,6 +253,7 @@ def test_the_machine_description_says_where_the_measures_were_taken(monkeypatch)
         "processor",
         "cpu_count",
         "memory_bytes",
+        "available_memory_bytes",
         "gpus",
         "gpu_detection",
         "python",

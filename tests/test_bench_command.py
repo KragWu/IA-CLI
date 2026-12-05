@@ -69,7 +69,15 @@ def test_invalid_bench_arguments_are_refused(argv, message, capsys):
     assert message in capsys.readouterr().err
 
 
-def _wire(tmp_path, monkeypatch, *, installed=("qwen3:8b",), warnings=()):
+def _wire(
+    tmp_path,
+    monkeypatch,
+    *,
+    installed=("qwen3:8b",),
+    warnings=(),
+    events=None,
+    interrupt_after=None,
+):
     settings = OllamaSettings(
         "http://ollama.test:11434",
         "https://registry.ollama.ai",
@@ -83,6 +91,13 @@ def _wire(tmp_path, monkeypatch, *, installed=("qwen3:8b",), warnings=()):
             return ConfigurationState(tmp_path, settings, warnings=tuple(warnings))
 
     class FakeGateway:
+        def model_sizes(self):
+            return {"qwen3:8b": 5 * 1024**3}
+
+        def unload_model(self, model):
+            events.append(("unload", model))
+            loaded.discard(model)
+
         def installed_models(self):
             return set(installed)
 
@@ -90,12 +105,15 @@ def _wire(tmp_path, monkeypatch, *, installed=("qwen3:8b",), warnings=()):
             return "0.40.19"
 
         def running_models(self):
-            return [{"name": "qwen3:8b", "size": 6, "size_vram": 0}]
+            return [{"name": name, "size": 6, "size_vram": 0} for name in loaded]
 
         def model_info(self, model):
             return ModelInfo(parameter_size="8.2B", quantization="Q4_K_M")
 
     calls = []
+    loaded = set()
+    if events is None:
+        events = []
 
     class FakeRunner:
         def __init__(self, command, config_dir):
@@ -103,6 +121,10 @@ def _wire(tmp_path, monkeypatch, *, installed=("qwen3:8b",), warnings=()):
 
         def run(self, prompt, workspace, model, timeout):
             calls.append((model, timeout, self.config_dir))
+            loaded.add(model)
+            events.append(("run", model))
+            if interrupt_after is not None and len(calls) > interrupt_after:
+                raise KeyboardInterrupt
             (workspace / "notes.txt").write_text("Bonjour IACLI", encoding="utf-8")
             return RunResult(0, {"error": None, "tool_calls": [{}]}, 12.0)
 
@@ -120,6 +142,7 @@ def _wire(tmp_path, monkeypatch, *, installed=("qwen3:8b",), warnings=()):
             "cpu_count": 8,
             "gpus": [],
             "gpu_detection": None,
+            "available_memory_bytes": 2 * 1024**3,
         },
     )
     return calls
@@ -210,6 +233,60 @@ def test_bench_shows_the_machine_and_where_each_model_ran(
     assert "carte graphique : non détectée" in out
     assert "Ollama 0.40.19" in out
     assert "100 % CPU" in out
+
+
+def test_each_model_is_unloaded_before_the_next_one(tmp_path, monkeypatch):
+    events = []
+    _wire(tmp_path, monkeypatch, installed=("qwen3:8b", "mistral"), events=events)
+
+    handle_bench(_args(tmp_path, models=["qwen3:8b", "mistral"]))
+
+    assert events == [
+        ("run", "qwen3:8b"),
+        ("unload", "qwen3:8b"),
+        ("run", "mistral"),
+        ("unload", "mistral"),
+    ]
+
+
+def test_an_interrupted_bench_keeps_the_finished_runs(tmp_path, monkeypatch):
+    events = []
+    _wire(tmp_path, monkeypatch, events=events, interrupt_after=1)
+    output = tmp_path / "rapport.json"
+
+    with pytest.raises(KeyboardInterrupt):
+        handle_bench(_args(tmp_path, repeat=3, output=output))
+
+    report = json.loads(output.read_text(encoding="utf-8"))
+    assert report["complete"] is False
+    assert report["models"][0]["scenarios"][0]["runs_count"] == 1
+    assert events[-1] == ("unload", "qwen3:8b"), "le modèle ne reste pas en mémoire"
+
+
+def test_a_finished_report_is_marked_complete(tmp_path, monkeypatch):
+    _wire(tmp_path, monkeypatch)
+    output = tmp_path / "rapport.json"
+
+    handle_bench(_args(tmp_path, output=output))
+
+    assert json.loads(output.read_text(encoding="utf-8"))["complete"] is True
+
+
+def test_an_unwritable_report_fails_before_hours_of_runs(tmp_path, monkeypatch):
+    calls = _wire(tmp_path, monkeypatch)
+
+    with pytest.raises(OSError):
+        handle_bench(_args(tmp_path, output=tmp_path / "absent" / "rapport.json"))
+
+    assert calls == []
+
+
+def test_bench_warns_when_free_memory_looks_too_small(tmp_path, monkeypatch, capsys):
+    _wire(tmp_path, monkeypatch)
+
+    handle_bench(_args(tmp_path))
+
+    assert "Attention" in capsys.readouterr().out
 
 
 def test_a_missing_model_stops_before_any_run(tmp_path, monkeypatch):

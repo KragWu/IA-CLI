@@ -63,6 +63,14 @@ class OllamaGateway(Protocol):
         `size_vram`, `context_length`…)."""
         ...
 
+    def model_sizes(self) -> dict[str, int]:
+        """Taille sur disque, en octets, de chaque modèle installé."""
+        ...
+
+    def unload_model(self, model: str) -> None:
+        """Retire le modèle de la mémoire sans le désinstaller."""
+        ...
+
     def remote_model_size(self, model: str) -> int:
         """Taille totale en octets du modèle dans le registre (`OSError` de code 404 s'il n'existe pas)."""
         ...
