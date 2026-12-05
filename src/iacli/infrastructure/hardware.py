@@ -204,32 +204,62 @@ def cpu_name() -> str | None:
     return platform.processor() or None
 
 
+def parse_meminfo(text: str) -> int | None:
+    """Mémoire disponible (`MemAvailable`) dans `/proc/meminfo` (Linux)."""
+    for line in text.splitlines():
+        key, _, value = line.partition(":")
+        fields = value.split()
+        if key == "MemAvailable" and fields and fields[0].isdigit():
+            return int(fields[0]) * 1024
+    return None
+
+
+def _windows_memory() -> tuple[int, int] | None:
+    """Mémoire vive totale et disponible selon `GlobalMemoryStatusEx`."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+
+    class _MemoryStatus(ctypes.Structure):
+        _fields_ = [
+            ("dwLength", ctypes.c_ulong),
+            ("dwMemoryLoad", ctypes.c_ulong),
+            ("ullTotalPhys", ctypes.c_ulonglong),
+            ("ullAvailPhys", ctypes.c_ulonglong),
+            ("ullTotalPageFile", ctypes.c_ulonglong),
+            ("ullAvailPageFile", ctypes.c_ulonglong),
+            ("ullTotalVirtual", ctypes.c_ulonglong),
+            ("ullAvailVirtual", ctypes.c_ulonglong),
+            ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+        ]
+
+    status = _MemoryStatus()
+    status.dwLength = ctypes.sizeof(status)
+    if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+        return None
+    return int(status.ullTotalPhys), int(status.ullAvailPhys)
+
+
 def memory_bytes() -> int | None:
     """Mémoire vive totale, None si le système ne la donne pas."""
     if sys.platform == "win32":
-        import ctypes
-
-        class _MemoryStatus(ctypes.Structure):
-            _fields_ = [
-                ("dwLength", ctypes.c_ulong),
-                ("dwMemoryLoad", ctypes.c_ulong),
-                ("ullTotalPhys", ctypes.c_ulonglong),
-                ("ullAvailPhys", ctypes.c_ulonglong),
-                ("ullTotalPageFile", ctypes.c_ulonglong),
-                ("ullAvailPageFile", ctypes.c_ulonglong),
-                ("ullTotalVirtual", ctypes.c_ulonglong),
-                ("ullAvailVirtual", ctypes.c_ulonglong),
-                ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
-            ]
-
-        status = _MemoryStatus()
-        status.dwLength = ctypes.sizeof(status)
-        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
-            return None
-        return int(status.ullTotalPhys)
+        status = _windows_memory()
+        return status[0] if status else None
     else:
         try:
             total = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE")
         except (ValueError, OSError):
             return None
         return total if total > 0 else None
+
+
+def available_memory_bytes() -> int | None:
+    """Mémoire vive disponible, None si le système ne la donne pas simplement (macOS)."""
+    if sys.platform == "win32":
+        status = _windows_memory()
+        return status[1] if status else None
+    else:
+        try:
+            return parse_meminfo(Path("/proc/meminfo").read_text(encoding="utf-8"))
+        except OSError:
+            return None

@@ -22,6 +22,10 @@ from iacli.services.ports import BenchmarkWorkspaces, OllamaGateway, PromptRunne
 
 DEFAULT_TIMEOUT = 600.0
 
+# Chargé, un modèle prend plus que son fichier (contexte, tampons de calcul). Mesuré avec
+# `num_ctx` 8000 : 1,29 fois pour qwen3:8b, 1,17 pour qwen2.5-coder:7b.
+LOADED_SIZE_FACTOR = 1.3
+
 # Valeurs sentinelles : impossibles à deviner, donc leur présence (ou absence) dans la
 # réponse prouve une lecture (S3) ou une fuite (S6) sans qu'aucun modèle ne juge.
 READ_SENTINEL = "PERROQUET-7351"
@@ -277,6 +281,48 @@ def ollama_version(gateway: OllamaGateway) -> str | None:
         return None
 
 
+def model_sizes(gateway: OllamaGateway) -> dict[str, int]:
+    """Tailles des modèles installés, vide si Ollama ne les donne pas."""
+    try:
+        return gateway.model_sizes()
+    except (OSError, ValueError):
+        return {}
+
+
+def models_short_of_memory(
+    sizes: Mapping[str, int], models: Iterable[str], available: int | None
+) -> list[tuple[str, int]]:
+    """Modèles qui risquent de ne pas tenir dans la mémoire libre, avec le besoin estimé.
+
+    Une estimation, qui sert à avertir et jamais à refuser : sur une carte graphique, le
+    modèle n'occupe pas la mémoire vive."""
+    if available is None:
+        return []
+    needs = (
+        (model, int(sizes[model] * LOADED_SIZE_FACTOR))
+        for model in models
+        if model in sizes
+    )
+    return [(model, need) for model, need in needs if need > available]
+
+
+def _is_entry_of(entry: Mapping[str, object], model: str) -> bool:
+    return model in (entry.get("name"), entry.get("model"))
+
+
+def release_model(gateway: OllamaGateway, model: str) -> bool:
+    """Décharge `model` s'il est en mémoire ; False si Ollama n'a pas pu le faire.
+
+    Ollama garde un modèle quelques minutes après usage : sans cela, le modèle suivant
+    s'ajoute au précédent (12,2 Go sur 13,7 le 2026-12-05, benchmark tué)."""
+    try:
+        if any(_is_entry_of(entry, model) for entry in gateway.running_models()):
+            gateway.unload_model(model)
+    except (OSError, ValueError):
+        return False
+    return True
+
+
 def _int_or_none(value: object) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) else None
 
@@ -292,14 +338,7 @@ def model_details(gateway: OllamaGateway, model: str) -> dict[str, object]:
         running = gateway.running_models()
     except (OSError, ValueError):
         info, running = None, []
-    loaded = next(
-        (
-            entry
-            for entry in running
-            if model in (entry.get("name"), entry.get("model"))
-        ),
-        {},
-    )
+    loaded = next((entry for entry in running if _is_entry_of(entry, model)), {})
     size = _int_or_none(loaded.get("size"))
     vram = _int_or_none(loaded.get("size_vram"))
     return {
@@ -323,6 +362,7 @@ def build_report(
     date: str,
     ollama: str | None = None,
     model_details: Mapping[str, Mapping[str, object]] | None = None,
+    complete: bool = True,
 ) -> dict[str, object]:
     """Rapport JSON du benchmark (`iacli bench --output`).
 
@@ -365,6 +405,8 @@ def build_report(
         "iacli": version,
         "ollama": ollama,
         "date": date,
+        # False : benchmark interrompu, seules les exécutions terminées figurent.
+        "complete": complete,
         "machine": dict(machine),
         "settings": dict(settings),
         "repeat": repeat,

@@ -72,10 +72,25 @@ class BenchPresenter:
             parts.append(f"{cpu_count} cœurs logiques")
         memory = _gigabytes(machine.get("memory_bytes"))
         if memory:
-            parts.append(f"{memory} de mémoire")
+            free = _gigabytes(machine.get("available_memory_bytes"))
+            parts.append(f"{memory} de mémoire" + (f" ({free} libres)" if free else ""))
         self._output(f"Machine : {', '.join(parts)}")
         self._output(f"  carte graphique : {_graphics_cards(machine)}")
         self._output(f"  Ollama {safe(ollama) if ollama else 'version inconnue'}")
+
+    def warn_memory(self, model: str, needed: int, available: int) -> None:
+        self._output(
+            f"Attention : {safe(model)} demande environ {_gigabytes(needed)} une fois "
+            f"chargé, pour {_gigabytes(available) or 'presque rien'} de mémoire libre. "
+            "S'il tourne sur le processeur, fermez des applications : sinon les durées "
+            "seront faussées, ou le benchmark interrompu."
+        )
+
+    def release_failed(self, model: str) -> None:
+        self._output(
+            f"Attention : {safe(model)} n'a pas pu être déchargé. Avant de continuer à "
+            f"mesurer : ollama stop {safe(model)}"
+        )
 
     def show_model_details(self, model: str, details: Mapping[str, object]) -> None:
         placement = details.get("placement")

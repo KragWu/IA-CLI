@@ -126,6 +126,16 @@ def isolated_config_dir(source: Path) -> Iterator[Path]:
         yield config
 
 
+def write_report(path: Path, report: Mapping[str, object]) -> None:
+    """Écrit le rapport JSON en le remplaçant d'un coup : une interruption pendant
+    l'écriture laisse le rapport précédent intact."""
+    temporary = path.with_name(path.name + ".tmp")
+    temporary.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    temporary.replace(path)
+
+
 def describe_machine() -> dict[str, object]:
     """Ce que le rapport dit de la machine : un score n'a de sens que là où il a été pris.
 
@@ -146,6 +156,7 @@ def describe_machine() -> dict[str, object]:
         "processor": hardware.cpu_name(),
         "cpu_count": os.cpu_count() or 1,
         "memory_bytes": hardware.memory_bytes(),
+        "available_memory_bytes": hardware.available_memory_bytes(),
         "gpus": gpus,
         "gpu_detection": detection,
         "python": platform.python_version(),

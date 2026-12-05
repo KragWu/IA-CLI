@@ -119,6 +119,30 @@ class OllamaClient:
             if isinstance(model, dict) and isinstance(model.get("name"), str)
         }
 
+    def model_sizes(self) -> dict[str, int]:
+        """Taille sur disque (octets) de chaque modèle installé."""
+        return {
+            model["name"]: model["size"]
+            for model in self.list_models()
+            if isinstance(model, dict)
+            and isinstance(model.get("name"), str)
+            and isinstance(model.get("size"), int)
+        }
+
+    def unload_model(self, model: str) -> None:
+        """Retire le modèle de la mémoire : `POST /api/generate` sans demande, avec
+        `keep_alive` à 0."""
+        request = Request(
+            f"{self.base_url}/api/generate",
+            data=json.dumps({"model": model, "keep_alive": 0, "stream": False}).encode(
+                "utf-8"
+            ),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with self.urlopen(request, timeout=30) as response:
+            response.read()
+
     def model_info(self, model: str) -> ModelInfo:
         """Capacités (ex. `tools`) et contexte maximal du modèle, via `POST /api/show`.
 

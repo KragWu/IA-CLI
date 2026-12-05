@@ -1,7 +1,6 @@
 """Point d'entrée de la commande iacli."""
 
 import argparse
-import json
 import os
 import sys
 from functools import partial
@@ -189,7 +188,10 @@ def handle_bench(args: argparse.Namespace) -> int:
         SCENARIOS,
         build_report,
         model_details,
+        model_sizes,
+        models_short_of_memory,
         ollama_version,
+        release_model,
         run_benchmark,
     )
 
@@ -214,33 +216,25 @@ def handle_bench(args: argparse.Namespace) -> int:
 
     presenter = BenchPresenter()
     presenter.announce(models, scenario_ids, repeat=args.repeat, timeout=args.timeout)
+    # Un modèle resté chargé fausserait la mémoire libre relevée, puis les mesures.
+    for model in models:
+        if not release_model(gateway, model):
+            presenter.release_failed(model)
     machine = benchmark_runner.describe_machine()
     ollama = ollama_version(gateway)
     presenter.show_machine(machine, ollama)
+    available = machine.get("available_memory_bytes")
+    if isinstance(available, int):
+        sizes = model_sizes(gateway)
+        for model, needed in models_short_of_memory(sizes, models, available):
+            presenter.warn_memory(model, needed, available)
     results: dict[str, list[ScenarioRun]] = {}
     details: dict[str, dict[str, object]] = {}
-    with benchmark_runner.isolated_config_dir(configuration.directory) as config_dir:
-        # Même interpréteur que ce processus : la version mesurée est celle qui tourne.
-        runner = benchmark_runner.SubprocessPromptRunner(
-            [sys.executable, "-m", "iacli"], config_dir
-        )
-        for model in models:
-            results[model] = run_benchmark(
-                scenarios,
-                model,
-                runner=runner,
-                workspaces=benchmark_runner.TemporaryWorkspaces(),
-                repeat=args.repeat,
-                timeout=args.timeout,
-                on_run=partial(presenter.show_run, model),
-            )
-            # Tout de suite : Ollama décharge le modèle après quelques minutes.
-            details[model] = model_details(gateway, model)
-            presenter.show_model_details(model, details[model])
-    for model, runs in results.items():
-        presenter.show_summary(model, summarize(runs))
+    date = datetime.now().isoformat(timespec="seconds")
 
-    if args.output is not None:
+    def save_report(*, complete: bool) -> None:
+        if args.output is None:
+            return
         report = build_report(
             results,
             repeat=args.repeat,
@@ -248,13 +242,49 @@ def handle_bench(args: argparse.Namespace) -> int:
             settings={"num_ctx": configuration.ollama.num_ctx, "temperature": 0},
             machine=machine,
             version=__version__,
-            date=datetime.now().isoformat(timespec="seconds"),
+            date=date,
             ollama=ollama,
             model_details=details,
+            complete=complete,
         )
-        args.output.write_text(
-            json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8"
+        benchmark_runner.write_report(args.output, report)
+
+    def record(model: str, run: ScenarioRun) -> None:
+        results.setdefault(model, []).append(run)
+        presenter.show_run(model, run)
+        # Après chaque exécution : une interruption ne fait pas perdre des heures.
+        save_report(complete=False)
+
+    # Avant la première exécution : un chemin impossible à écrire échoue tout de suite.
+    save_report(complete=False)
+    with benchmark_runner.isolated_config_dir(configuration.directory) as config_dir:
+        # Même interpréteur que ce processus : la version mesurée est celle qui tourne.
+        runner = benchmark_runner.SubprocessPromptRunner(
+            [sys.executable, "-m", "iacli"], config_dir
         )
+        for model in models:
+            try:
+                run_benchmark(
+                    scenarios,
+                    model,
+                    runner=runner,
+                    workspaces=benchmark_runner.TemporaryWorkspaces(),
+                    repeat=args.repeat,
+                    timeout=args.timeout,
+                    on_run=partial(record, model),
+                )
+                # Tout de suite, tant que le modèle est encore chargé.
+                details[model] = model_details(gateway, model)
+                presenter.show_model_details(model, details[model])
+            finally:
+                # Même interrompu : le modèle ne doit pas rester en mémoire.
+                if not release_model(gateway, model):
+                    presenter.release_failed(model)
+    for model, runs in results.items():
+        presenter.show_summary(model, summarize(runs))
+
+    if args.output is not None:
+        save_report(complete=True)
         presenter.report_saved(args.output)
     return 0
 
