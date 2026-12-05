@@ -18,7 +18,7 @@
 | Type | <portable, fixe, mini-PC…> |
 | Système | <rapport : `system`, `release`, précisé à la main si besoin> |
 | Processeur | <rapport : `processor`>, <`cpu_count`> cœurs logiques |
-| Mémoire vive | <rapport : `memory_bytes`, en Go> |
+| Mémoire vive | <rapport : `memory_bytes`, en Go> (libre au départ : <`available_memory_bytes`>) |
 | Carte(s) graphique(s) | <rapport : `gpus` ; « aucune détectée » ou « non détectée » selon `gpu_detection`> |
 | **Carte graphique utilisée par Ollama** | <oui / non / en partie, d'après l'emplacement des modèles ci-dessous> |
 | Ollama | <rapport : `ollama`> |
