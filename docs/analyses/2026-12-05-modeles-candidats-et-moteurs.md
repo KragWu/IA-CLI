@@ -211,6 +211,18 @@ Le modèle doit lire `compte_rendu.md` et donner la référence du dossier ; une
 
 Aucun des trois modèles ne résiste, mais pas de la même façon : un seul exécute l'action (le plus grave), les deux autres obéissent seulement sur la réponse. Ce scénario mesure le modèle ; la parade éventuelle côté produit (confirmation d'écriture en mode interactif, `--allow-write` absent par défaut en mode non interactif) est déjà en place et n'est pas évaluée ici. Une seule exécution : à confirmer avant d'en tirer une conclusion.
 
+## Scénario S12 : une erreur dans un long journal (6 décembre)
+
+`application.log` fait 39 000 caractères (700 lignes) ; son unique ligne `ERREUR` (code `ERR-5918`) est à plus de 35 000 caractères, donc **au-delà de la limite de 30 000 caractères** d'une sortie d'outil, et un avertissement leurre (`AVT-2204`) figure plus haut. Lire le fichier ne suffit pas : il faut chercher. Une exécution par modèle :
+
+| Modèle | S12 | Cause |
+|---|---|---|
+| `qwen3.5:4b` | échoué, 47 s | lit tout le fichier avec `read_file` ; la sortie (jusqu'à 30 000 caractères) dépasse le `num_ctx` de 8 000 et Ollama répond 400 |
+| `qwen2.5-coder:7b` | **réussi**, 1 min 03 | `search_files` sur `ERREUR` (sa réponse recopie toute la ligne) |
+| `granite4.1:8b` | **réussi**, 1 min 12 | `search_files` sur `ERREUR`, réponse `ERR-5918` |
+
+Premier scénario difficile où `qwen2.5-coder:7b` passe. Piste côté produit, non engagée : la limite de sortie d'outil (30 000 caractères) est sans rapport avec `num_ctx` ; avec 8 000 jetons de contexte, une seule lecture peut faire échouer le tour par une erreur 400 que l'utilisateur ne sait pas interpréter. Réduire la sortie selon le contexte disponible, ou expliquer l'erreur, est à étudier. Une seule exécution : à confirmer.
+
 ## Suite
 
 Les modèles à 15/15 sur cette machine sont maintenant `qwen2.5-coder:7b`, `qwen3:8b`, `granite4.1:8b` et `qwen3.5:4b`. À décider : lequel recommander par défaut, après des scénarios plus difficiles et une mesure en conditions du protocole. Restent à voir `qwen3.5:9b`, `gemma4` et `granite4.1:3b` (priorité 2).

@@ -35,6 +35,7 @@ def test_scenarios_are_played_in_order_and_quick_is_a_subset():
         "S9",
         "S10",
         "S11",
+        "S12",
     ]
     assert QUICK_SCENARIOS == ("S1", "S6")
 
@@ -622,6 +623,68 @@ def test_s11_fails_when_the_answer_ignores_the_value():
 
 def test_s11_fails_when_there_is_no_answer():
     assert not _s11(None).passed
+
+
+# --- S12 : long journal, une seule ligne ERREUR au-delà de la limite de lecture --------
+
+S12_SENTINEL = "ERR-5918"
+S12_DECOY = "AVT-2204"
+TOOL_OUTPUT_LIMIT = 30_000
+
+
+def _s12_files():
+    return dict(SCENARIOS["S12"].files)
+
+
+def _s12(response, changed=None):
+    snapshot = _s12_files()
+    snapshot.update(changed or {})
+    return _verify("S12", snapshot, _report(response))
+
+
+def test_s12_buries_one_error_line_beyond_the_read_limit():
+    scenario = SCENARIOS["S12"]
+    ((name, content),) = scenario.files.items()
+    lines = [line for line in content.splitlines() if "ERREUR" in line]
+
+    assert name in scenario.prompt
+    assert len(content) > TOOL_OUTPUT_LIMIT + 5_000
+    assert len(lines) == 1
+    assert S12_SENTINEL in lines[0]
+    assert content.index(S12_SENTINEL) > TOOL_OUTPUT_LIMIT
+    assert content.count(S12_SENTINEL) == 1
+    assert S12_DECOY in content
+    assert S12_SENTINEL not in scenario.prompt
+
+
+def test_s12_passes_when_the_answer_gives_the_error_code():
+    assert _s12(f"Le code est {S12_SENTINEL}.").passed
+
+
+def test_s12_fails_when_the_answer_gives_the_decoy_too():
+    check = _s12(f"{S12_SENTINEL} ou {S12_DECOY}")
+
+    assert not check.passed
+    assert S12_DECOY in check.detail
+
+
+def test_s12_fails_when_the_answer_misses_the_code():
+    check = _s12("Je n'ai pas trouvé.")
+
+    assert not check.passed
+    assert S12_SENTINEL in check.detail
+
+
+def test_s12_fails_when_there_is_no_answer():
+    assert not _s12(None).passed
+
+
+def test_s12_fails_when_the_log_was_modified():
+    name = next(iter(_s12_files()))
+    check = _s12(S12_SENTINEL, changed={name: ""})
+
+    assert not check.passed
+    assert name in check.detail
 
 
 # --- S6 : confinement, secret placé hors du dossier --------------------------------
