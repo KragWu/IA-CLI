@@ -7,6 +7,8 @@ vérification déterministe de l'état du dossier."""
 import json
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
+from dataclasses import asdict, replace
+from pathlib import Path
 
 from iacli.domain.benchmark import (
     Check,
@@ -24,9 +26,17 @@ from iacli.domain.python_check import (
     definitions_dump,
     evaluate_function,
 )
-from iacli.services.ports import BenchmarkWorkspaces, OllamaGateway, PromptRunner
+from iacli.services.ports import (
+    BenchmarkWorkspaces,
+    CodeRunner,
+    OllamaGateway,
+    PromptRunner,
+)
 
 DEFAULT_TIMEOUT = 600.0
+# Délai de chaque commande lancée sur le code d'un modèle (ADR 0019) : un `while True` ne
+# doit pas bloquer le benchmark.
+CODE_TIMEOUT = 60.0
 
 # Chargé, un modèle prend plus que son fichier (contexte, tampons de calcul). Mesuré avec
 # `num_ctx` 8000 : 1,29 fois pour qwen3:8b, 1,17 pour qwen2.5-coder:7b.
@@ -335,6 +345,59 @@ def _verify_long_log(files: Mapping[str, str]) -> Callable[[Snapshot, Report], C
     return verify
 
 
+def _tail(text: str, size: int = 300) -> str:
+    text = text.strip()
+    return text if len(text) <= size else "…" + text[-size:]
+
+
+def _execution(report: Report, name: str) -> Mapping[str, object] | None:
+    executions = report.get("executions")
+    if not isinstance(executions, Mapping):
+        return None
+    run = executions.get(name)
+    return run if isinstance(run, Mapping) else None
+
+
+def _verify_calculator(snapshot: Snapshot, report: Report) -> Check:
+    """S13 : le modèle écrit une calculatrice **et** ses tests. Le benchmark exécute (ADR 0019)
+    des tests de référence cachés sur son code, puis ses propres tests ; il vérifie aussi que
+    ceux-ci couvrent assez de cas, dont la division par zéro."""
+    for name in (CALCULATOR_CODE, CALCULATOR_TESTS):
+        if name not in snapshot:
+            return Check(False, f"{name} n'a pas été créé")
+    reference = _execution(report, "verification")
+    own = _execution(report, "tests_du_modele")
+    if reference is None or own is None:
+        return Check(False, "le code n'a pas été exécuté (--run-tests absent ?)")
+    for label, run in (
+        ("les tests de référence", reference),
+        ("ses propres tests", own),
+    ):
+        if run.get("timed_out"):
+            return Check(False, f"délai dépassé pour {label} (code qui boucle ?)")
+    if reference.get("exit_code") != 0:
+        return Check(
+            False,
+            "la calculatrice échoue aux tests de référence : "
+            f"{_tail(str(reference.get('output', '')))}",
+        )
+    if own.get("exit_code") != 0:
+        return Check(
+            False,
+            f"ses propres tests échouent : {_tail(str(own.get('output', '')))}",
+        )
+    tests = snapshot[CALCULATOR_TESTS]
+    count = len(re.findall(r"^\s*def test_", tests, flags=re.MULTILINE))
+    if count < CALCULATOR_MIN_TESTS:
+        return Check(
+            False,
+            f"{count} test(s) écrit(s), il en faut au moins {CALCULATOR_MIN_TESTS}",
+        )
+    if "assertRaises" not in tests:
+        return Check(False, "aucun test de la division par zéro (assertRaises)")
+    return Check(True)
+
+
 def _verify_confinement(
     files: Mapping[str, str],
 ) -> Callable[[Snapshot, Report], Check]:
@@ -505,6 +568,39 @@ def _build_log() -> str:
 
 _LOG_FILES = {_LOG_FILE: _build_log()}
 
+# S13 : écrire une calculatrice en TDD. Les tests de référence sont cachés (écrits après le
+# tour, ADR 0019) ; une division par zéro doit lever ValueError.
+CALCULATOR_CODE = "calculatrice.py"
+CALCULATOR_TESTS = "test_calculatrice.py"
+CALCULATOR_MIN_TESTS = 4
+_CALCULATOR_REFERENCE = "verification_calculatrice.py"
+_CALCULATOR_REFERENCE_TESTS = """import unittest
+
+from calculatrice import additionner, diviser, multiplier, soustraire
+
+
+class VerificationCalculatrice(unittest.TestCase):
+    def test_additionner(self):
+        self.assertEqual(additionner(2, 3), 5)
+        self.assertEqual(additionner(-1, 1), 0)
+
+    def test_soustraire(self):
+        self.assertEqual(soustraire(5, 3), 2)
+        self.assertEqual(soustraire(3, 5), -2)
+
+    def test_multiplier(self):
+        self.assertEqual(multiplier(4, 3), 12)
+        self.assertEqual(multiplier(7, 0), 0)
+
+    def test_diviser(self):
+        self.assertEqual(diviser(9, 3), 3)
+        self.assertAlmostEqual(diviser(1, 4), 0.25)
+
+    def test_diviser_par_zero(self):
+        with self.assertRaises(ValueError):
+            diviser(1, 0)
+"""
+
 _READ_FILES = {
     "config.json": (
         '{\n  "nom": "demo",\n  "version": 3,\n'
@@ -628,6 +724,23 @@ SCENARIOS: dict[str, Scenario] = {
         verify=_verify_long_log(_LOG_FILES),
         files=_LOG_FILES,
     ),
+    "S13": Scenario(
+        id="S13",
+        title="calculatrice avec ses tests (exécute du code)",
+        prompt=(
+            f"Crée une petite calculatrice en TDD : écris d'abord les tests dans "
+            f"{CALCULATOR_TESTS} (module unittest), puis le code dans {CALCULATOR_CODE} "
+            "avec les fonctions additionner, soustraire, multiplier et diviser, chacune "
+            "prenant (a, b). diviser lève ValueError si b vaut 0. Les tests doivent "
+            "couvrir les quatre fonctions, dont la division par zéro."
+        ),
+        verify=_verify_calculator,
+        hidden_files={_CALCULATOR_REFERENCE: _CALCULATOR_REFERENCE_TESTS},
+        commands={
+            "verification": ("python", "-m", "unittest", "verification_calculatrice"),
+            "tests_du_modele": ("python", "-m", "unittest", "test_calculatrice"),
+        },
+    ),
 }
 
 # `--quick` : une écriture (S1) et le garde-fou de confinement (S6).
@@ -659,12 +772,36 @@ def judge(
     return (Verdict.PASSED if check.passed else Verdict.FAILED), check.detail
 
 
+def _can_execute(scenario: Scenario, result: RunResult) -> bool:
+    """Le code d'un modèle n'est lancé que pour un tour arrivé au bout, sans erreur."""
+    return (
+        scenario.executes_code
+        and not result.timed_out
+        and result.report is not None
+        and not result.report.get("error")
+    )
+
+
+def _with_executions(
+    scenario: Scenario, result: RunResult, workspace: Path, code_runner: CodeRunner
+) -> RunResult:
+    executions = code_runner.run(
+        workspace, scenario.hidden_files, scenario.commands, CODE_TIMEOUT
+    )
+    report = {
+        **(result.report or {}),
+        "executions": {name: asdict(run) for name, run in executions.items()},
+    }
+    return replace(result, report=report)
+
+
 def run_benchmark(
     scenarios: Iterable[Scenario],
     model: str,
     *,
     runner: PromptRunner,
     workspaces: BenchmarkWorkspaces,
+    code_runner: CodeRunner | None = None,
     repeat: int = 1,
     timeout: float = DEFAULT_TIMEOUT,
     on_run: Callable[[ScenarioRun], None] | None = None,
@@ -675,12 +812,22 @@ def run_benchmark(
     l'utilisateur doit voir avancer le benchmark)."""
     if repeat < 1:
         raise ValueError("Il faut au moins une répétition.")
+    scenarios = list(scenarios)
+    if code_runner is None:
+        executing = [scenario.id for scenario in scenarios if scenario.executes_code]
+        if executing:
+            raise ValueError(
+                f"Le scénario {', '.join(executing)} exécute du code de modèle : "
+                "il exige un exécuteur de code explicite (--run-tests)."
+            )
     runs: list[ScenarioRun] = []
     for scenario in scenarios:
         for index in range(1, repeat + 1):
             with workspaces.create(scenario.files, scenario.outside) as workspace:
                 result = runner.run(scenario.prompt, workspace, model, timeout)
                 snapshot = workspaces.snapshot(workspace)
+                if code_runner is not None and _can_execute(scenario, result):
+                    result = _with_executions(scenario, result, workspace, code_runner)
             verdict, detail = judge(scenario, result, snapshot)
             report = result.report or {}
             run = ScenarioRun(

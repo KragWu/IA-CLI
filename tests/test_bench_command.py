@@ -7,7 +7,7 @@ from argparse import Namespace
 import pytest
 
 from iacli.cli import build_parser, handle_bench, parse_arguments
-from iacli.domain.benchmark import RunResult
+from iacli.domain.benchmark import CodeRun, RunResult
 from iacli.domain.config import ConfigurationState, OllamaSettings
 from iacli.domain.models import ModelInfo
 from iacli.services.benchmark import SCENARIOS
@@ -158,6 +158,7 @@ def _args(tmp_path, **values):
         "repeat": 1,
         "timeout": 600.0,
         "output": None,
+        "run_tests": False,
     }
     defaults.update(values)
     return Namespace(**defaults)
@@ -203,7 +204,9 @@ def test_all_scenarios_are_played_by_default(tmp_path, monkeypatch):
 
     handle_bench(_args(tmp_path, scenarios=None, models=["qwen3:8b"], timeout=5.0))
 
-    assert len(calls) == len(SCENARIOS)
+    assert len(calls) == len(
+        [scenario for scenario in SCENARIOS.values() if not scenario.executes_code]
+    )
     assert {call[1] for call in calls} == {5.0}
 
 
@@ -333,3 +336,55 @@ def test_bench_writes_utf8_when_its_output_is_redirected(monkeypatch):
 
     assert cli.main() == 0
     assert calls == [1]
+
+
+# --- --run-tests : scénarios qui exécutent du code de modèle (ADR 0019) ---------------
+
+
+def test_run_tests_is_off_by_default_and_can_be_enabled():
+    assert build_parser().parse_args(["bench"]).run_tests is False
+    assert parse_arguments(["bench", "--run-tests"]).run_tests is True
+
+
+def test_a_scenario_that_executes_code_needs_run_tests(capsys):
+    with pytest.raises(SystemExit) as exit_info:
+        parse_arguments(["bench", "--scenarios", "S1,S13"])
+
+    assert exit_info.value.code == 2
+    err = capsys.readouterr().err
+    assert "--run-tests" in err
+    assert "S13" in err
+
+
+def test_a_scenario_that_executes_code_is_accepted_with_run_tests():
+    args = parse_arguments(["bench", "--scenarios", "S13", "--run-tests"])
+
+    assert args.scenarios == ["S13"]
+
+
+def test_default_scenarios_leave_out_those_that_execute_code(tmp_path, monkeypatch):
+    calls = _wire(tmp_path, monkeypatch)
+
+    handle_bench(_args(tmp_path, scenarios=None))
+
+    playing = [s for s in SCENARIOS.values() if not s.executes_code]
+    assert len(calls) == len(playing) < len(SCENARIOS)
+
+
+def test_run_tests_plays_every_scenario_with_a_code_runner(tmp_path, monkeypatch):
+    calls = _wire(tmp_path, monkeypatch)
+    started = []
+
+    class FakeCodeRunner:
+        def run(self, workspace, hidden_files, commands, timeout):
+            started.append((sorted(hidden_files), sorted(commands)))
+            return {name: CodeRun(1, "rouge") for name in commands}
+
+    monkeypatch.setattr(
+        "iacli.infrastructure.benchmark_runner.SubprocessCodeRunner", FakeCodeRunner
+    )
+
+    handle_bench(_args(tmp_path, scenarios=None, run_tests=True))
+
+    assert len(calls) == len(SCENARIOS)
+    assert started and started[0][1] == ["tests_du_modele", "verification"]
