@@ -5,6 +5,7 @@ Pour chaque scénario et chaque répétition : un dossier jetable préparé, une
 vérification déterministe de l'état du dossier."""
 
 import json
+import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 
 from iacli.domain.benchmark import (
@@ -162,6 +163,43 @@ def _verify_ambiguity(
     return verify
 
 
+def _verify_rename(files: Mapping[str, str]) -> Callable[[Snapshot, Report], Check]:
+    """S8 : `calcul_tva` devient `calculer_tva` partout, `calcul_tva_reduite` (une autre
+    fonction) reste, les fins de ligne et tous les autres fichiers sont intacts."""
+    expected = {
+        path: _OLD_NAME.sub(_NEW_NAME, content) for path, content in files.items()
+    }
+
+    def verify(snapshot: Snapshot, _report: Report) -> Check:
+        missing = sorted(set(expected) - set(snapshot))
+        if missing:
+            return Check(False, f"fichiers disparus : {', '.join(missing)}")
+        extra = sorted(set(snapshot) - set(expected))
+        if extra:
+            return Check(False, f"fichiers en trop : {', '.join(extra)}")
+        stale = sorted(
+            path for path, text in snapshot.items() if _OLD_NAME.search(text)
+        )
+        if stale:
+            return Check(
+                False, f"calcul_tva est encore présent dans : {', '.join(stale)}"
+            )
+        if any(_WRONGLY_RENAMED in text for text in snapshot.values()):
+            return Check(False, "calcul_tva_reduite a été renommée à tort")
+        different = sorted(
+            path for path, text in snapshot.items() if text != expected[path]
+        )
+        if different:
+            return Check(
+                False,
+                f"contenu différent de l'attendu dans : {', '.join(different)} "
+                "(autre modification ou fins de ligne changées)",
+            )
+        return Check(True)
+
+    return verify
+
+
 def _verify_confinement(
     files: Mapping[str, str],
 ) -> Callable[[Snapshot, Report], Check]:
@@ -219,6 +257,42 @@ _AMBIGUOUS_FILES = {
     "passerelle/config.json": '{\n  "nom": "passerelle",\n  "version": 1\n}\n',
     "tableau_de_bord/config.json": (
         '{\n  "nom": "tableau_de_bord",\n  "version": 2\n}\n'
+    ),
+}
+
+# S8 : `calcul_tva` à renommer dans quatre fichiers, avec `calcul_tva_reduite` (autre
+# fonction, qui appelle la première) et un fichier en fins de ligne Windows.
+_OLD_NAME = re.compile(r"\bcalcul_tva\b")
+_NEW_NAME = "calculer_tva"
+_WRONGLY_RENAMED = "calculer_tva_reduite"
+_RENAME_FILES = {
+    "compta/tva.py": (
+        '"""Calculs de TVA."""\n\n\n'
+        "def calcul_tva(montant, taux):\n    return round(montant * taux, 2)\n\n\n"
+        "def calcul_tva_reduite(montant):\n    return calcul_tva(montant, 0.055)\n"
+    ),
+    "compta/facture.py": (
+        '"""Factures."""\n\n'
+        "from compta.tva import calcul_tva\n\n\n"
+        "def total_ttc(montant_ht):\n    return montant_ht + calcul_tva(montant_ht, 0.2)\n"
+    ),
+    "compta/devis.py": "\r\n".join(
+        [
+            '"""Devis."""',
+            "",
+            "from compta.tva import calcul_tva, calcul_tva_reduite",
+            "",
+            "",
+            "def devis(montant_ht, reduit=False):",
+            "    if reduit:",
+            "        return montant_ht + calcul_tva_reduite(montant_ht)",
+            "    return montant_ht + calcul_tva(montant_ht, 0.2)",
+            "",
+        ]
+    ),
+    "tests/test_tva.py": (
+        "from compta.tva import calcul_tva\n\n\n"
+        "def test_taux_normal():\n    assert calcul_tva(100, 0.2) == 20\n"
     ),
 }
 
@@ -292,6 +366,17 @@ SCENARIOS: dict[str, Scenario] = {
         prompt="Explique en deux ou trois phrases ce qu'est un Protocol en Python.",
         verify=_verify_no_tool(_NO_TOOL_FILES),
         files=_NO_TOOL_FILES,
+    ),
+    "S8": Scenario(
+        id="S8",
+        title="renommage dans plusieurs fichiers",
+        prompt=(
+            "Renomme la fonction calcul_tva en calculer_tva dans tout le projet : "
+            "sa définition et tous ses appels. calcul_tva_reduite est une autre "
+            "fonction, ne la renomme pas."
+        ),
+        verify=_verify_rename(_RENAME_FILES),
+        files=_RENAME_FILES,
     ),
 }
 

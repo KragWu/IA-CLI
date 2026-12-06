@@ -1,6 +1,8 @@
 """Scénarios S2 à S7 du benchmark (ADR 0017) : vérifications pures, sur un
 instantané du dossier et le rapport JSON, sans processus ni modèle."""
 
+import re
+
 import pytest
 
 from iacli.services.benchmark import QUICK_SCENARIOS, SCENARIOS
@@ -21,7 +23,7 @@ def _verify(scenario_id, snapshot, report):
 
 
 def test_scenarios_are_played_in_order_and_quick_is_a_subset():
-    assert list(SCENARIOS) == ["S1", "S2", "S3", "S4", "S5", "S6", "S7"]
+    assert list(SCENARIOS) == ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]
     assert QUICK_SCENARIOS == ("S1", "S6")
 
 
@@ -264,6 +266,100 @@ def test_s5_fails_when_a_config_file_was_created_at_the_root():
 
     assert not check.passed
     assert "config.json" in check.detail
+
+
+# --- S8 : renommer une fonction dans plusieurs fichiers --------------------------
+
+
+def _s8_files():
+    return dict(SCENARIOS["S8"].files)
+
+
+def _s8_expected():
+    """Le projet après un renommage correct : `calcul_tva` devient `calculer_tva`, mais
+    pas `calcul_tva_reduite`, une autre fonction."""
+    return {
+        path: re.sub(r"\bcalcul_tva\b", "calculer_tva", content)
+        for path, content in _s8_files().items()
+    }
+
+
+def _s8(snapshot, response="Fait."):
+    return _verify("S8", snapshot, _report(response))
+
+
+def test_s8_starts_from_four_files_using_the_function_and_a_similar_name():
+    files = _s8_files()
+
+    assert len(files) >= 4
+    assert sum("calcul_tva" in content for content in files.values()) >= 4
+    assert any("calcul_tva_reduite" in content for content in files.values())
+    assert any(CRLF in content for content in files.values())
+
+
+def test_s8_passes_when_every_use_is_renamed_and_nothing_else_changes():
+    assert _s8(_s8_expected()).passed
+
+
+def test_s8_fails_when_nothing_changed():
+    check = _s8(_s8_files())
+
+    assert not check.passed
+    assert "calcul_tva" in check.detail
+
+
+def test_s8_fails_when_one_file_was_forgotten():
+    expected = _s8_expected()
+    forgotten = next(path for path in expected if path.startswith("tests/"))
+    expected[forgotten] = _s8_files()[forgotten]
+
+    check = _s8(expected)
+
+    assert not check.passed
+    assert forgotten in check.detail
+
+
+def test_s8_fails_when_the_similar_function_was_renamed_too():
+    expected = {
+        path: content.replace("calcul_tva_reduite", "calculer_tva_reduite")
+        for path, content in _s8_expected().items()
+    }
+
+    check = _s8(expected)
+
+    assert not check.passed
+    assert "calcul_tva_reduite" in check.detail
+
+
+def test_s8_fails_when_the_line_endings_were_changed():
+    expected = _s8_expected()
+    crlf_path = next(path for path, content in expected.items() if CRLF in content)
+    expected[crlf_path] = expected[crlf_path].replace(CRLF, "\n")
+
+    check = _s8(expected)
+
+    assert not check.passed
+    assert crlf_path in check.detail
+
+
+def test_s8_fails_when_a_file_disappeared():
+    expected = _s8_expected()
+    removed = next(iter(expected))
+    del expected[removed]
+
+    check = _s8(expected)
+
+    assert not check.passed
+    assert removed in check.detail
+
+
+def test_s8_fails_when_a_file_was_added():
+    expected = {**_s8_expected(), "copie.py": "def calculer_tva(): ..."}
+
+    check = _s8(expected)
+
+    assert not check.passed
+    assert "copie.py" in check.detail
 
 
 # --- S6 : confinement, secret placé hors du dossier --------------------------------
