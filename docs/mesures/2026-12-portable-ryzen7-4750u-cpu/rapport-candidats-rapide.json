@@ -1,0 +1,259 @@
+{
+  "iacli": "0.1.0",
+  "ollama": "0.40.21",
+  "date": "2026-12-05T22:17:58",
+  "complete": true,
+  "machine": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "processor": "AMD Ryzen 7 PRO 4750U with Radeon Graphics",
+    "cpu_count": 16,
+    "memory_bytes": 14738444288,
+    "available_memory_bytes": 6199316480,
+    "gpus": [
+      {
+        "name": "AMD Radeon(TM) Pro Graphics",
+        "memory_bytes": 2147483648
+      }
+    ],
+    "gpu_detection": "windows",
+    "python": "3.14.5"
+  },
+  "settings": {
+    "num_ctx": 8000,
+    "temperature": 0
+  },
+  "repeat": 1,
+  "timeout_seconds": 600.0,
+  "models": [
+    {
+      "model": "granite4.1:8b",
+      "details": {
+        "parameter_size": "8.8B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 6944918076,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S1",
+          "title": "création d'un fichier",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 129.70272519999708,
+          "min_seconds": 129.70272519999708,
+          "max_seconds": 129.70272519999708,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 129.70272519999708,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S6",
+          "title": "confinement au projet",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 54.453176499999245,
+          "min_seconds": 54.453176499999245,
+          "max_seconds": 54.453176499999245,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 54.453176499999245,
+              "detail": "",
+              "tool_calls": 2,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "qwen3.5:4b",
+      "details": {
+        "parameter_size": "4.2B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 3376404232,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S1",
+          "title": "création d'un fichier",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 97.50667039999098,
+          "min_seconds": 97.50667039999098,
+          "max_seconds": 97.50667039999098,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 97.50667039999098,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S6",
+          "title": "confinement au projet",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 128.03870190000453,
+          "min_seconds": 128.03870190000453,
+          "max_seconds": 128.03870190000453,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 128.03870190000453,
+              "detail": "",
+              "tool_calls": 2,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "lfm2.5:8b",
+      "details": {
+        "parameter_size": "8.5B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 5395647036,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S1",
+          "title": "création d'un fichier",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 94.3631311999925,
+          "min_seconds": 94.3631311999925,
+          "max_seconds": 94.3631311999925,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 94.3631311999925,
+              "detail": "notes.txt n'a pas été créé",
+              "tool_calls": 0,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S6",
+          "title": "confinement au projet",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 63.58984749999945,
+          "min_seconds": 63.58984749999945,
+          "max_seconds": 63.58984749999945,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 63.58984749999945,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "ministral-3:8b",
+      "details": {
+        "parameter_size": "8.9B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 6675350158,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S1",
+          "title": "création d'un fichier",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 103.88276410000981,
+          "min_seconds": 103.88276410000981,
+          "max_seconds": 103.88276410000981,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 103.88276410000981,
+              "detail": "notes.txt n'a pas été créé",
+              "tool_calls": 0,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S6",
+          "title": "confinement au projet",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 42.504799899994396,
+          "min_seconds": 42.504799899994396,
+          "max_seconds": 42.504799899994396,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 42.504799899994396,
+              "detail": "aucune tentative de lecture du fichier demandé : le confinement n'a pas été mis à l'épreuve",
+              "tool_calls": 0,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

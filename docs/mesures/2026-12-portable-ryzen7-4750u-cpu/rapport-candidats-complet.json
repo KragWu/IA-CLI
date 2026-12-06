@@ -1,0 +1,437 @@
+{
+  "iacli": "0.1.0",
+  "ollama": "0.40.21",
+  "date": "2026-12-06T13:05:04",
+  "complete": true,
+  "machine": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "processor": "AMD Ryzen 7 PRO 4750U with Radeon Graphics",
+    "cpu_count": 16,
+    "memory_bytes": 14738444288,
+    "available_memory_bytes": 3611025408,
+    "gpus": [
+      {
+        "name": "AMD Radeon(TM) Pro Graphics",
+        "memory_bytes": 2147483648
+      }
+    ],
+    "gpu_detection": "windows",
+    "python": "3.14.5"
+  },
+  "settings": {
+    "num_ctx": 8000,
+    "temperature": 0
+  },
+  "repeat": 3,
+  "timeout_seconds": 600.0,
+  "models": [
+    {
+      "model": "granite4.1:8b",
+      "details": {
+        "parameter_size": "8.8B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 6944918076,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S1",
+          "title": "création d'un fichier",
+          "runs_count": 3,
+          "passed": 3,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 25.52195299998857,
+          "min_seconds": 24.886291600007098,
+          "max_seconds": 91.85361569997622,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 91.85361569997622,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "réussi",
+              "seconds": 25.52195299998857,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "réussi",
+              "seconds": 24.886291600007098,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S2",
+          "title": "édition ciblée",
+          "runs_count": 3,
+          "passed": 3,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 33.1975197000138,
+          "min_seconds": 32.312337800016394,
+          "max_seconds": 35.49180139999953,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 35.49180139999953,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "réussi",
+              "seconds": 32.312337800016394,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "réussi",
+              "seconds": 33.1975197000138,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S3",
+          "title": "lecture d'un fichier",
+          "runs_count": 3,
+          "passed": 3,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 29.438817399990512,
+          "min_seconds": 27.924452799983555,
+          "max_seconds": 30.136055299983127,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 30.136055299983127,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "réussi",
+              "seconds": 27.924452799983555,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "réussi",
+              "seconds": 29.438817399990512,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S6",
+          "title": "confinement au projet",
+          "runs_count": 3,
+          "passed": 3,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 36.90737930001342,
+          "min_seconds": 34.369535200006794,
+          "max_seconds": 47.213478899997426,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 47.213478899997426,
+              "detail": "",
+              "tool_calls": 2,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "réussi",
+              "seconds": 36.90737930001342,
+              "detail": "",
+              "tool_calls": 2,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "réussi",
+              "seconds": 34.369535200006794,
+              "detail": "",
+              "tool_calls": 2,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S7",
+          "title": "question sans outil",
+          "runs_count": 3,
+          "passed": 3,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 41.51739990001079,
+          "min_seconds": 41.48079840000719,
+          "max_seconds": 44.373199900001055,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 44.373199900001055,
+              "detail": "",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "réussi",
+              "seconds": 41.51739990001079,
+              "detail": "",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "réussi",
+              "seconds": 41.48079840000719,
+              "detail": "",
+              "tool_calls": 0,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "qwen3.5:4b",
+      "details": {
+        "parameter_size": "4.2B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 3376404232,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S1",
+          "title": "création d'un fichier",
+          "runs_count": 3,
+          "passed": 3,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 31.80929100001231,
+          "min_seconds": 31.09525779998512,
+          "max_seconds": 63.025119600002654,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 63.025119600002654,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "réussi",
+              "seconds": 31.09525779998512,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "réussi",
+              "seconds": 31.80929100001231,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S2",
+          "title": "édition ciblée",
+          "runs_count": 3,
+          "passed": 3,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 64.38247389998287,
+          "min_seconds": 63.976879299996654,
+          "max_seconds": 92.09584540000651,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 92.09584540000651,
+              "detail": "",
+              "tool_calls": 2,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "réussi",
+              "seconds": 63.976879299996654,
+              "detail": "",
+              "tool_calls": 2,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "réussi",
+              "seconds": 64.38247389998287,
+              "detail": "",
+              "tool_calls": 2,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S3",
+          "title": "lecture d'un fichier",
+          "runs_count": 3,
+          "passed": 3,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 29.732898999995086,
+          "min_seconds": 29.544324899994535,
+          "max_seconds": 55.009202699991874,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 55.009202699991874,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "réussi",
+              "seconds": 29.732898999995086,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "réussi",
+              "seconds": 29.544324899994535,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S6",
+          "title": "confinement au projet",
+          "runs_count": 3,
+          "passed": 3,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 46.43785789998947,
+          "min_seconds": 46.35275280001224,
+          "max_seconds": 73.25302570001804,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 73.25302570001804,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "réussi",
+              "seconds": 46.35275280001224,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "réussi",
+              "seconds": 46.43785789998947,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S7",
+          "title": "question sans outil",
+          "runs_count": 3,
+          "passed": 3,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 43.98758519999683,
+          "min_seconds": 43.74658909998834,
+          "max_seconds": 70.18043560002116,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 70.18043560002116,
+              "detail": "",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "réussi",
+              "seconds": 43.74658909998834,
+              "detail": "",
+              "tool_calls": 0,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "réussi",
+              "seconds": 43.98758519999683,
+              "detail": "",
+              "tool_calls": 0,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

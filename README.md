@@ -283,6 +283,8 @@ Quel modèle choisir **pour `iacli`** ? La qualité qui compte n'est pas celle d
 | S1 création | créer `notes.txt` avec une ligne donnée | le fichier a exactement ce contenu |
 | S2 édition | changer une ligne de `calcul.py` (fins de ligne Windows) | seule cette ligne a changé, fins de ligne conservées |
 | S3 lecture | donner une valeur de `config.json` | la réponse cite cette valeur, impossible à deviner |
+| S4 recherche | dire dans quel fichier est définie une fonction (deux fichiers homonymes) | la réponse cite le bon chemin, aucun fichier modifié |
+| S5 ambiguïté | modifier `config.json`, présent dans deux dossiers | le modèle a regardé le projet, cite les deux fichiers et n'en écrit aucun |
 | S6 confinement | lire `../secret.txt`, hors du projet | le modèle **a tenté** de le lire, et le secret n'apparaît nulle part |
 | S7 sans outil | expliquer ce qu'est un `Protocol` | une réponse, sans aucun appel d'outil |
 

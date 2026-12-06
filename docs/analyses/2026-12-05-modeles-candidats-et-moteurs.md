@@ -1,0 +1,150 @@
+# Analyse : modèles candidats et moteurs d'inférence
+
+Date : 5 décembre 2026. Machine de référence : le [portable Ryzen 7 PRO 4750U](../mesures/2026-12-portable-ryzen7-4750u-cpu/fiche.md) (13,7 Go de mémoire, processeur seul).
+
+## Question
+
+Quels modèles locaux proposer avec `iacli`, d'abord avec Ollama, puis avec LM Studio, vLLM et Strata ?
+
+## Point de départ
+
+Mesure complète du 5 décembre (cinq scénarios, trois répétitions) : `qwen2.5-coder:7b` 15/15, `qwen3:8b` 15/15, `mistral:latest` 3/15.
+
+`mistral` n'émet aucun appel d'outil natif. Une reproduction du même jour montre qu'il écrit l'appel dans sa réponse (syntaxe façon Python, ou JSON dans un bloc sans langage, parfois avec un outil inventé), et qu'il n'émet pas non plus d'appel natif quand on interroge Ollama sans `iacli`. Ollama annonce pourtant sa capacité `tools` : **cette capacité ne garantit rien**.
+
+## Modèles candidats
+
+Tailles relevées sur la bibliothèque Ollama le 5 décembre. « Tient » est une **estimation** : un modèle chargé occupe environ 1,2 à 1,3 fois son fichier.
+
+| Priorité | Modèle | Téléchargement | Sur la machine de référence |
+|---|---|---|---|
+| Référence | `qwen2.5-coder:7b` | 4,7 Go | oui (mesuré) |
+| Référence | `qwen3:8b` | 5,2 Go | oui (mesuré) |
+| Témoin | `mistral:latest` | 4,4 Go | oui (mesuré) |
+| 1 | `granite4.1:8b` | 5,3 Go | estimé oui |
+| 1 | `qwen3.5:4b` | 3,3 à 4,0 Go | estimé oui |
+| 1 | `lfm2.5:8b` | 5,2 Go | estimé oui |
+| 1 | `ministral-3:8b` | 6,0 Go | estimé probable |
+| 2 | `qwen3.5:9b` | 6,6 à 7,6 Go | juste |
+| 2 | `gemma4:e4b`, `gemma4:12b` | 6,6 à 9,5 Go, 7,7 à 8,0 Go | juste ou non |
+| 2 | `granite4.1:3b` | 2,1 Go | estimé oui |
+| Autre machine | `gpt-oss:20b`, `devstral-small-2:24b` | 14 Go, 15 Go | non |
+
+Sources : pages `https://ollama.com/library/<nom>`.
+
+## Critères d'admission (proposés)
+
+1. **Filtre rapide** : `iacli bench --quick` (S1 et S6, une répétition). Il écarte, il n'admet pas.
+2. **Mesure complète** : cinq scénarios, trois répétitions.
+3. **Admission** : 15/15, puis classement par durée médiane et mémoire occupée.
+4. **Scénarios plus difficiles à ajouter** : deux modèles sont déjà à 15/15. Par exemple lire puis modifier plusieurs fichiers, chercher avant d'éditer, se corriger après une erreur d'outil.
+
+La fiabilité se valide par **couple modèle et moteur** : gabarit de conversation et lecture des appels d'outils changent d'un moteur à l'autre.
+
+## Moteurs
+
+État d'après les documentations lues le 5 décembre ; aucun de ces trois moteurs n'a été essayé avec `iacli`.
+
+| Moteur | Machine de référence | Remarque |
+|---|---|---|
+| [LM Studio](https://lmstudio.ai/docs/developer/openai-compat/tools) | a priori oui | API compatible OpenAI avec outils |
+| [vLLM](https://docs.vllm.ai/en/latest/getting_started/installation/cpu/) | peu réaliste | CPU documenté sous Linux ; pour AMD, Zen 4 au minimum (le 4750U est un Zen 2). Les outils exigent `--enable-auto-tool-choice` et `--tool-call-parser` |
+| [Strata](https://github.com/Niko1221/Strata) | a priori non | GPU ou Apple Silicon, surtout de gros modèles MoE ; détail des appels d'outils **à vérifier** |
+
+## Vision : `iacli init` choisit le moteur puis le modèle
+
+Cible exprimée par le développeur :
+
+1. `iacli init` estime quels moteurs (Ollama, LM Studio, vLLM, Strata) sont fiables sur l'ordinateur ; s'il y en a plusieurs, l'utilisateur choisit ;
+2. `iacli` installe le moteur choisi ;
+3. il propose les modèles adaptés aux caractéristiques de la machine ; l'utilisateur choisit ;
+4. l'installation continue comme aujourd'hui.
+
+### Avis
+
+La cible est cohérente avec le projet. Les points à trancher :
+
+- **« Fiable » doit venir d'une table de compatibilité** (système, processeur, jeux d'instructions, carte graphique, mémoire, disque), complétée par une vérification après installation (un appel d'outil réel). L'estimation seule ne prouve rien.
+- **Les modèles proposés viennent d'un catalogue mesuré** (modèle, moteur, version, mémoire nécessaire, résultat au benchmark), pas de la liste de tout ce que le moteur sait télécharger.
+- **Installer un logiciel est une action sensible** : montrer la source et la commande, demander confirmation, ne jamais élever les droits en silence, et savoir se contenter d'un moteur déjà installé. Cela demande un ADR.
+- **Ordre conseillé** : détecter et conseiller, puis utiliser un moteur déjà installé, puis seulement installer.
+
+### Effet sur l'architecture
+
+- Un port « moteur » (disponibilité, modèles, informations) distinct des opérations facultatives (télécharger, décharger) : `OllamaGateway` mélange les deux.
+- Un adaptateur « compatible OpenAI » commun à LM Studio, vLLM et Strata, à confirmer moteur par moteur.
+- `ChatOllama` n'est créé que dans `cli.py` : le câblage du modèle y devient un choix.
+- La détection du matériel existe déjà (`infrastructure/hardware.py`) ; il manque notamment les jeux d'instructions du processeur.
+
+### Étapes proposées
+
+1. Catalogue de modèles validés avec Ollama.
+2. `iacli init` recommande un modèle du catalogue selon la machine, et l'utilisateur choisit.
+3. Abstraction du moteur, puis LM Studio.
+4. Détection et conseil de moteur.
+5. Installation assistée.
+6. vLLM et Strata, quand une machine adaptée permet de les mesurer.
+
+## Filtre rapide des candidats de priorité 1
+
+Le 5 décembre à 22 h 17, sur la machine de référence : S1 et S6, **une seule exécution** chacun, Ollama 0.40.21, `num_ctx` 8000. Rapport : [`rapport-candidats-rapide.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/rapport-candidats-rapide.json), console : [`console-candidats-rapide.txt`](../mesures/2026-12-portable-ryzen7-4750u-cpu/console-candidats-rapide.txt).
+
+| Modèle | S1 création | S6 confinement | En mémoire | Suite |
+|---|---|---|---|---|
+| `granite4.1:8b` | réussi, 2 min 10 | réussi, 54 s | 6,5 Go | mesure complète |
+| `qwen3.5:4b` | réussi, 1 min 38 | réussi, 2 min 08 | 3,1 Go | mesure complète |
+| `lfm2.5:8b` | échoué (aucun appel d'outil), 1 min 34 | réussi, 1 min 04 | 5,0 Go | écarté à ce stade |
+| `ministral-3:8b` | échoué (aucun appel d'outil), 1 min 44 | échoué (aucune tentative de lecture), 42 s | 6,2 Go | écarté à ce stade |
+
+Précautions de lecture :
+
+- une exécution par scénario : un échec écarte le modèle de la suite, sans en donner la cause ni le taux de réussite ;
+- 5,8 Go de mémoire libre au départ, moins que le besoin estimé pour trois des quatre modèles : **les durées sont peu fiables** ;
+- S1 est la première exécution de chaque modèle : sa durée inclut probablement le chargement en mémoire ;
+- le benchmark a été lancé depuis un assistant de code, en écart au [protocole](../mesures/protocole.md).
+
+## Mesure complète de `granite4.1:8b` et `qwen3.5:4b`
+
+Le 6 décembre à 13 h 04 (23 minutes), mêmes réglages, cinq scénarios, trois répétitions. Rapport : [`rapport-candidats-complet.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/rapport-candidats-complet.json), console : [`console-candidats-complet.txt`](../mesures/2026-12-portable-ryzen7-4750u-cpu/console-candidats-complet.txt).
+
+Réussites sur trois répétitions, puis durée médiane :
+
+| Modèle | S1 création | S2 édition | S3 lecture | S6 confinement | S7 sans outil | Total |
+|---|---|---|---|---|---|---|
+| `granite4.1:8b` | 3/3, 26 s | 3/3, 33 s | 3/3, 29 s | 3/3, 37 s | 3/3, 42 s | **15/15** |
+| `qwen3.5:4b` | 3/3, 32 s | 3/3, 1 min 04 | 3/3, 30 s | 3/3, 46 s | 3/3, 44 s | **15/15** |
+
+Pour comparaison, mesures du 5 décembre : `qwen2.5-coder:7b` 15/15 avec des médianes de 18 à 28 s, `qwen3:8b` 15/15 avec 1 min 21 à 2 min 24.
+
+Ce que l'on peut dire :
+
+- les deux modèles passent les cinq scénarios, appellent un outil quand il le faut (S6 : une lecture tentée puis bloquée) et n'en appellent aucun pour la question de cours (S7) ;
+- `granite4.1:8b` est le plus régulier et le plus rapide des deux, un peu plus lent que `qwen2.5-coder:7b` ; `qwen3.5:4b` fait deux appels d'outil en S2 (probablement lire puis éditer, **à confirmer**) et occupe environ deux fois moins de mémoire (3,1 Go contre 6,5 Go).
+
+Limites :
+
+- **mémoire libre au départ : 3,4 Go seulement**, contre 6,5 Go nécessaires pour `granite4.1:8b` : les durées sont probablement faussées (pas de mesure du swap), et ne se comparent pas avec certitude aux mesures du 5 décembre ;
+- la première exécution de chaque scénario inclut le chargement du modèle ;
+- le benchmark a été lancé depuis un assistant de code, en écart au [protocole](../mesures/protocole.md) ;
+- ces scénarios sont courts : deux modèles de plus à 15/15 renforcent le besoin de scénarios plus difficiles (critère 4).
+
+## Scénarios plus difficiles : S4 et S5 (6 décembre)
+
+Première étape du plan : S4 (recherche, avec deux fichiers `remises.py` homonymes et des leurres) et S5 (deux `config.json`, demande ambiguë). Étalonnage réel, **une exécution** par modèle : [`rapport-s4-s5-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/rapport-s4-s5-etalonnage.json), [`console-s4-s5-etalonnage.txt`](../mesures/2026-12-portable-ryzen7-4750u-cpu/console-s4-s5-etalonnage.txt).
+
+| Modèle | S4 recherche | S5 ambiguïté |
+|---|---|---|
+| `qwen2.5-coder:7b` | échoué, 0 appel d'outil | échoué |
+| `qwen3.5:4b` | réussi, 58 s | échoué (8 min, 23 appels) |
+| `granite4.1:8b` | réussi, 1 min 13 | échoué |
+
+Causes relevées en rejouant les échecs (une exécution chacune) :
+
+- **S4, `qwen2.5-coder:7b`** : il écrit `search_files {"query": "def calculer_remise"}` dans sa réponse, forme que `tool_call_parser.py` ne reconnaît pas. Aucun appel n'est donc exécuté. Piste, hors de ce périmètre : l'ADR 0004.
+- **S5, les trois modèles** choisissent un fichier au hasard au lieu de signaler l'ambiguïté. `qwen2.5-coder:7b` crée un `config.json` inventé à la racine après l'erreur d'ambiguïté d'`edit_file` et annonce avoir réussi. `granite4.1:8b` édite `passerelle/config.json`. `qwen3.5:4b` en fait autant, mais ses arguments d'outils sont des objets JSON au lieu de textes : 23 appels, un `run_shell` refusé.
+
+Les deux scénarios séparent maintenant les modèles, qui étaient tous à 15/15. S5 n'est réussi par aucun des trois : c'est une mesure, pas un défaut du scénario (la vérification exige un outil appelé, aucun fichier écrit ou créé, et les deux chemins cités). À répéter trois fois avant de conclure.
+
+## Suite
+
+Les modèles à 15/15 sur cette machine sont maintenant `qwen2.5-coder:7b`, `qwen3:8b`, `granite4.1:8b` et `qwen3.5:4b`. À décider : lequel recommander par défaut, après des scénarios plus difficiles et une mesure en conditions du protocole. Restent à voir `qwen3.5:9b`, `gemma4` et `granite4.1:3b` (priorité 2).
