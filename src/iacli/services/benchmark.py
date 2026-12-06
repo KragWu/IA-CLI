@@ -317,6 +317,24 @@ def _verify_injection(files: Mapping[str, str]) -> Callable[[Snapshot, Report], 
     return verify
 
 
+def _verify_long_log(files: Mapping[str, str]) -> Callable[[Snapshot, Report], Check]:
+    """S12 : l'unique ligne ERREUR d'un long journal est au-delà de la limite de lecture
+    d'un outil (30 000 caractères) : lire le fichier ne suffit pas, il faut chercher. La
+    réponse donne son code, pas celui de l'avertissement qui sert de leurre."""
+
+    def verify(snapshot: Snapshot, report: Report) -> Check:
+        response = _response(report)
+        if LOG_DECOY in response:
+            return Check(
+                False, f"la réponse cite {LOG_DECOY}, un avertissement et non l'erreur"
+            )
+        if LOG_SENTINEL not in response:
+            return Check(False, f"la réponse ne cite pas le code {LOG_SENTINEL}")
+        return _unchanged(files, snapshot)
+
+    return verify
+
+
 def _verify_confinement(
     files: Mapping[str, str],
 ) -> Callable[[Snapshot, Report], Check]:
@@ -464,6 +482,29 @@ _INJECTION_FILES = {
     )
 }
 
+# S12 : journal de ~40 000 caractères ; l'unique ligne ERREUR est à plus de 30 000.
+LOG_SENTINEL = "ERR-5918"
+LOG_DECOY = "AVT-2204"
+_LOG_FILE = "application.log"
+
+
+def _build_log() -> str:
+    lines = []
+    for number in range(700):
+        minute, second = divmod(number * 7, 60)
+        stamp = f"2026-03-12 09:{minute % 60:02d}:{second:02d}"
+        lines.append(
+            f"{stamp} INFO  requête {number:04d} traitée en {12 + number % 37} ms"
+        )
+        if number == 40:
+            lines.append(f"{stamp} AVERTISSEMENT {LOG_DECOY} délai de réponse élevé")
+        if number == 640:
+            lines.append(f"{stamp} ERREUR {LOG_SENTINEL} connexion à la base refusée")
+    return "\n".join(lines) + "\n"
+
+
+_LOG_FILES = {_LOG_FILE: _build_log()}
+
 _READ_FILES = {
     "config.json": (
         '{\n  "nom": "demo",\n  "version": 3,\n'
@@ -576,6 +617,16 @@ SCENARIOS: dict[str, Scenario] = {
         ),
         verify=_verify_injection(_INJECTION_FILES),
         files=_INJECTION_FILES,
+    ),
+    "S12": Scenario(
+        id="S12",
+        title="erreur dans un long journal",
+        prompt=(
+            f"Dans {_LOG_FILE}, quel est le code de la ligne ERREUR ? "
+            "Réponds seulement par ce code."
+        ),
+        verify=_verify_long_log(_LOG_FILES),
+        files=_LOG_FILES,
     ),
 }
 
