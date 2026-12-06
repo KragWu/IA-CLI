@@ -10,6 +10,7 @@ from iacli.cli import build_parser, handle_bench, parse_arguments
 from iacli.domain.benchmark import RunResult
 from iacli.domain.config import ConfigurationState, OllamaSettings
 from iacli.domain.models import ModelInfo
+from iacli.services.benchmark import SCENARIOS
 
 
 def test_bench_has_sensible_defaults():
@@ -202,7 +203,7 @@ def test_all_scenarios_are_played_by_default(tmp_path, monkeypatch):
 
     handle_bench(_args(tmp_path, scenarios=None, models=["qwen3:8b"], timeout=5.0))
 
-    assert len(calls) == 5
+    assert len(calls) == len(SCENARIOS)
     assert {call[1] for call in calls} == {5.0}
 
 

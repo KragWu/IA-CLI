@@ -21,6 +21,8 @@ L'ordre suit celui dans lequel les questions se posent quand on construit une CL
 5. **Les limites d'un modèle local** : [0013 fenêtre de contexte](adr/0013-fenetre-de-contexte-num-ctx.md), l'[analyse des modèles locaux](analyses/2026-11-23-modeles-locaux-et-outils.md), puis [0018 mode non interactif](adr/0018-mode-non-interactif.md) (prérequis du benchmark) et [0017 benchmark](adr/0017-benchmark-de-modeles.md) avec son [analyse](analyses/2026-11-23-benchmark-de-modeles.md) ; la fin de l'ADR 0017 montre pourquoi une mesure automatisée vaut mieux qu'un tableau figé (`qwen2.5-coder:7b`, en échec le 7 novembre, réussit tout le 26 grâce à l'ADR 0004).
 6. **Outillage et livraison** : [0011 qualité locale et CI manuelle](adr/0011-qualite-locale-et-ci-manuelle.md), [0012 vérification sous Linux via WSL](adr/0012-verification-linux-via-wsl.md).
 
+Pour la suite : les [modèles candidats et moteurs d'inférence](analyses/2026-12-05-modeles-candidats-et-moteurs.md), dont la cible d'un `iacli init` qui aide à choisir moteur et modèle.
+
 Un exemple de diagnostic pas à pas : l'[analyse du test Textual instable](analyses/2026-11-23-test-textual-instable.md).
 
 Pour mesurer un modèle avec `iacli` : le [guide du benchmark](guides/benchmarker-iacli.md) (principes, chemin dans le code, lecture des résultats, ajout d'un scénario en TDD, et l'histoire d'un scénario qui réussissait pour une mauvaise raison). Pour savoir ce qu'`iacli` donne sur une machine précise : les [mesures par machine](mesures/README.md) et leur [protocole](mesures/protocole.md).
