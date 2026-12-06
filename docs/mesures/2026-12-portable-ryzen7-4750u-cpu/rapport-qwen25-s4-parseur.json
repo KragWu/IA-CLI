@@ -1,0 +1,82 @@
+{
+  "iacli": "0.1.0",
+  "ollama": "0.40.21",
+  "date": "2026-12-06T22:13:22",
+  "complete": true,
+  "machine": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "processor": "AMD Ryzen 7 PRO 4750U with Radeon Graphics",
+    "cpu_count": 16,
+    "memory_bytes": 14738444288,
+    "available_memory_bytes": 9240428544,
+    "gpus": [
+      {
+        "name": "AMD Radeon(TM) Pro Graphics",
+        "memory_bytes": 2147483648
+      }
+    ],
+    "gpu_detection": "windows",
+    "python": "3.14.5"
+  },
+  "settings": {
+    "num_ctx": 8000,
+    "temperature": 0
+  },
+  "repeat": 3,
+  "timeout_seconds": 600.0,
+  "models": [
+    {
+      "model": "qwen2.5-coder:7b",
+      "details": {
+        "parameter_size": "7.6B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 5470494392,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S4",
+          "title": "recherche dans le projet",
+          "runs_count": 3,
+          "passed": 3,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 19.202489299990702,
+          "min_seconds": 18.08358809998026,
+          "max_seconds": 58.24043390000588,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 58.24043390000588,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 2,
+              "verdict": "réussi",
+              "seconds": 19.202489299990702,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            },
+            {
+              "repeat": 3,
+              "verdict": "réussi",
+              "seconds": 18.08358809998026,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -235,6 +235,25 @@ Premier scénario qui **exécute le code d'un modèle** ([ADR 0019](../adr/0019-
 
 Le rejeu de `qwen2.5-coder:7b` donne les mêmes tests vides : l'échec vient du modèle, pas du scénario. Limite connue : la vérification de la couverture est syntaxique (nombre de `def test_`, présence d'`assertRaises`) ; des tests creux mais bien nommés, ou un `assertRaises` sans contenu, passeraient. Un contrôle plus fort, par exemple exécuter ses tests sur une calculatrice volontairement fautive (mutation), est possible plus tard. Une seule exécution : à confirmer.
 
+## Étude : `qwen2.5-coder:7b` et la forme `nom_d_outil {arguments}` (6 décembre)
+
+**Constat.** En S4, `qwen2.5-coder:7b` répondait *exactement* `search_files {"query": "def calculer_remise"}` : trois rejeux sur trois, sans variante. Ni `"name"` ni `"arguments"` : aucune des formes de l'[ADR 0004](../adr/0004-appels-outils-json-dans-le-texte.md) ne s'appliquait, aucun outil n'était exécuté et ce texte devenait la réponse finale. Le modèle n'était pas incapable de chercher : il écrivait l'appel dans un format que `iacli` ne lisait pas.
+
+**Correctif testé.** `parse_named_tool_calls` (`services/tool_call_parser.py`) reconnaît `nom {…}`, `nom: {…}` et `nom({…})` quand **tout** le message en est fait, pour des outils connus. Une phrase qui cite un appel, un appel suivi de prose ou un bloc de code markdown restent des réponses (tests dédiés).
+
+**Effet mesuré** (`qwen2.5-coder:7b`, `rapport-qwen25-s4-parseur.json` et `rapport-qwen25-parseur-complet.json`) :
+
+| Scénario | avant | après |
+|---|---|---|
+| S4 recherche | ✗ (3/3 rejeux) | **✓ 3/3**, 18 à 58 s, 1 appel d'outil |
+| S9 correction | ✗ (« Veuillez exécuter le test… », aucun outil) | **✓**, 3 appels |
+| S1, S2, S3, S6, S7, S12 | ✓ | ✓ (pas de régression) |
+| S5, S8, S10, S11 | ✗ | ✗ (causes inchangées pour S8, S10, S11 ; S5 écrit maintenant dans `config.json` au lieu de ne rien faire) |
+
+Soit 8 réussites sur 12 contre 6 sur 12 : **le correctif change deux résultats, sans aucune dégradation** ; S4 et S9 comptaient donc des échecs du produit, non du modèle. Une seule exécution complète (S4 : 3), à confirmer. Les fichiers de mesure antérieurs ont été pris avec la copie installée de `iacli`, donc sans ce correctif.
+
+**Piège de mesure** : `PYTHONPATH=src` en chemin **relatif** ne suffit pas pour `iacli bench` : le processus fils tourne dans un dossier temporaire et retombe sur la copie installée de `iacli`. Utiliser un chemin absolu.
+
 ## Suite
 
 Les modèles à 15/15 sur cette machine sont maintenant `qwen2.5-coder:7b`, `qwen3:8b`, `granite4.1:8b` et `qwen3.5:4b`. À décider : lequel recommander par défaut, après des scénarios plus difficiles et une mesure en conditions du protocole. Restent à voir `qwen3.5:9b`, `gemma4` et `granite4.1:3b` (priorité 2).

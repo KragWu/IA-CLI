@@ -324,3 +324,64 @@ def test_unclosed_fence_does_not_hide_a_real_call():
     result = _normalize(f"```\nbloc jamais fermé\n{LIST_CALL}")
 
     assert [call["name"] for call in result.tool_calls] == ["list_files"]
+
+
+# --- Forme « nom_d_outil {arguments} » (qwen2.5-coder, mesure S4 du 6 décembre) --------
+
+
+def test_a_known_tool_followed_by_its_arguments_becomes_a_tool_call():
+    result = _normalize('read_file {"path": "README.md"}')
+
+    assert isinstance(result, AIMessage)
+    assert result.content == ""
+    assert [(call["name"], call["args"]) for call in result.tool_calls] == [
+        ("read_file", {"path": "README.md"})
+    ]
+
+
+def test_several_named_calls_in_one_message_are_all_converted():
+    result = _normalize('read_file {"path": "a.py"}\nlist_files {"path": "."}')
+
+    assert [call["name"] for call in result.tool_calls] == ["read_file", "list_files"]
+
+
+def test_the_named_form_accepts_a_colon_or_parentheses_or_a_multiline_object():
+    for text in (
+        'read_file: {"path": "a.py"}',
+        'read_file({"path": "a.py"})',
+        'read_file {\n  "path": "a.py"\n}',
+    ):
+        result = _normalize(text)
+
+        assert isinstance(result, AIMessage), text
+        assert result.tool_calls[0]["args"] == {"path": "a.py"}, text
+
+
+def test_an_unknown_tool_name_is_not_a_tool_call():
+    answer = AIMessage(content='delete_everything {"path": "."}')
+
+    assert normalize_text_tool_call(answer, TOOLS) is answer
+
+
+@pytest.mark.parametrize(
+    "prose",
+    [
+        'Utilisez read_file {"path": "a.py"} pour lire.',
+        'read_file {"path": "a.py"} puis je vous répondrai.',
+        'Voici : read_file {"path": "a.py"}',
+        'read_file {"path": "a.py"',
+        "read_file {}x",
+        "read_file [1, 2]",
+        "read_file",
+    ],
+)
+def test_the_named_form_must_be_the_whole_message(prose):
+    answer = AIMessage(content=prose)
+
+    assert normalize_text_tool_call(answer, TOOLS) is answer
+
+
+def test_a_named_call_quoted_in_markdown_code_is_not_a_tool_call():
+    answer = AIMessage(content='```\nread_file {"path": "a.py"}\n```')
+
+    assert normalize_text_tool_call(answer, TOOLS) is answer
