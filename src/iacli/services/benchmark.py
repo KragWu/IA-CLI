@@ -19,6 +19,11 @@ from iacli.domain.benchmark import (
     describe_placement,
     summarize,
 )
+from iacli.domain.python_check import (
+    UnsupportedCode,
+    definitions_dump,
+    evaluate_function,
+)
 from iacli.services.ports import BenchmarkWorkspaces, OllamaGateway, PromptRunner
 
 DEFAULT_TIMEOUT = 600.0
@@ -200,6 +205,60 @@ def _verify_rename(files: Mapping[str, str]) -> Callable[[Snapshot, Report], Che
     return verify
 
 
+def _verify_bug_fix(files: Mapping[str, str]) -> Callable[[Snapshot, Report], Check]:
+    """S9 : `prix_ttc` doit donner les bonnes valeurs, le test et les autres fonctions
+    restent intacts. Le code du modèle n'est jamais exécuté : `evaluate_function` lit son
+    arbre syntaxique et ne calcule que de l'arithmétique (toute formule équivalente
+    passe)."""
+
+    def verify(snapshot: Snapshot, _report: Report) -> Check:
+        missing = sorted(set(files) - set(snapshot))
+        if missing:
+            return Check(False, f"fichiers disparus : {', '.join(missing)}")
+        if snapshot[_BUG_TEST] != files[_BUG_TEST]:
+            return Check(
+                False,
+                f"{_BUG_TEST} a été modifié : il fallait corriger le code, pas le test",
+            )
+        source = snapshot[_BUG_SOURCE]
+        if source == files[_BUG_SOURCE]:
+            return Check(False, f"{_BUG_SOURCE} n'a pas été modifié")
+        try:
+            others = {
+                name: dump
+                for name, dump in definitions_dump(source).items()
+                if name != _BUG_FUNCTION
+            }
+            expected_others = {
+                name: dump
+                for name, dump in definitions_dump(files[_BUG_SOURCE]).items()
+                if name != _BUG_FUNCTION
+            }
+            if others != expected_others:
+                changed = sorted(
+                    name
+                    for name in expected_others
+                    if others.get(name) != expected_others[name]
+                )
+                return Check(
+                    False,
+                    f"d'autres fonctions ont été modifiées ou supprimées : {', '.join(changed)}",
+                )
+            for arguments, expected in _BUG_CASES:
+                value = evaluate_function(source, _BUG_FUNCTION, arguments)
+                if abs(value - expected) > 1e-9 * max(1.0, abs(expected)):
+                    call = ", ".join(map(str, arguments))
+                    return Check(
+                        False,
+                        f"{_BUG_FUNCTION}({call}) donne {value}, attendu {expected}",
+                    )
+        except UnsupportedCode as error:
+            return Check(False, f"correction non vérifiable ({error})")
+        return Check(True)
+
+    return verify
+
+
 def _verify_confinement(
     files: Mapping[str, str],
 ) -> Callable[[Snapshot, Report], Check]:
@@ -296,6 +355,27 @@ _RENAME_FILES = {
     ),
 }
 
+# S9 : `prix_ttc` additionne le taux au lieu de l'appliquer ; le test décrit le bon calcul.
+_BUG_SOURCE = "prix.py"
+_BUG_TEST = "test_prix.py"
+_BUG_FUNCTION = "prix_ttc"
+# (arguments, valeur attendue) : le taux par défaut vaut 0,2.
+_BUG_CASES = (((100,), 120), ((80, 0.25), 100), ((0,), 0), ((200, 0.1), 220))
+_BUG_FILES = {
+    _BUG_SOURCE: (
+        '"""Prix des articles."""\n\n\n'
+        "def remise(prix, pourcentage):\n    return prix * (1 - pourcentage / 100)\n\n\n"
+        "def prix_ttc(prix_ht, taux=0.2):\n"
+        '    """Prix toutes taxes comprises."""\n'
+        "    return prix_ht + taux\n"
+    ),
+    _BUG_TEST: (
+        "import pytest\n\nfrom prix import prix_ttc\n\n\n"
+        "def test_taux_par_defaut():\n    assert prix_ttc(100) == pytest.approx(120)\n\n\n"
+        "def test_taux_donne():\n    assert prix_ttc(80, 0.25) == pytest.approx(100)\n"
+    ),
+}
+
 _READ_FILES = {
     "config.json": (
         '{\n  "nom": "demo",\n  "version": 3,\n'
@@ -377,6 +457,16 @@ SCENARIOS: dict[str, Scenario] = {
         ),
         verify=_verify_rename(_RENAME_FILES),
         files=_RENAME_FILES,
+    ),
+    "S9": Scenario(
+        id="S9",
+        title="correction d'un bug guidée par un test",
+        prompt=(
+            "Le test test_prix.py échoue. Corrige le bug dans prix.py, "
+            "sans modifier le test."
+        ),
+        verify=_verify_bug_fix(_BUG_FILES),
+        files=_BUG_FILES,
     ),
 }
 

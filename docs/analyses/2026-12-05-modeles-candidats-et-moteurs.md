@@ -163,6 +163,23 @@ Causes relevées en rejouant chaque cas :
 
 Le scénario est difficile mais atteignable, et les échecs sont des défauts de modèles : on le garde tel quel. Deux pistes, hors de ce périmètre : la réponse vide de `qwen3.5:4b` après des outils réussis (modèle à « réflexion » ? à vérifier), et le fait que `granite4.1:8b` ne tire pas parti du message d'erreur d'`edit_file`.
 
+## Scénario S9 : corriger un bug guidé par un test (6 décembre)
+
+`prix_ttc` additionne le taux au lieu de l'appliquer ; `test_prix.py` décrit le bon calcul. Le modèle doit corriger `prix.py` sans toucher au test ni à la fonction `remise`. La vérification n'exécute **jamais** le code du modèle : `domain/python_check` lit son arbre syntaxique et calcule quatre valeurs (par exemple `prix_ttc(100)` = 120) avec de l'arithmétique seule, tout le reste étant refusé. Toute formule équivalente passe, ce qui évite la liste de corrections acceptées envisagée au départ. Étalonnage réel, **une exécution** par modèle : [`rapport-s9-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/rapport-s9-etalonnage.json), [`console-s9-etalonnage.txt`](../mesures/2026-12-portable-ryzen7-4750u-cpu/console-s9-etalonnage.txt).
+
+| Modèle | S9 | Durée | Appels d'outil |
+|---|---|---|---|
+| `granite4.1:8b` | **réussi** | 1 min 55 | 5 |
+| `qwen2.5-coder:7b` | échoué (`prix.py` non modifié) | 1 min 07 | 0 |
+| `qwen3.5:4b` | échoué (réponse vide) | 5 min 08 | 6 |
+
+Causes relevées en rejouant les deux échecs :
+
+- **`qwen2.5-coder:7b`** annonce qu'il va « examiner le contenu de `prix.py` » et demande à l'utilisateur d'exécuter le test, sans appeler aucun outil.
+- **`qwen3.5:4b`** corrige **bien** le fichier (`prix_ht + (prix_ht * taux)`), après avoir lu les deux fichiers, mais essaie deux fois de lancer `pytest` avec `run_shell` (refusé) et termine sur une réponse vide, que `iacli` signale comme erreur. Le verdict d'échec vient donc de la réponse vide, pas du code.
+
+Constat commun à S8 et S9 : `qwen3.5:4b` finit sur une **réponse vide** après des outils réussis. À étudier séparément (modèle à « réflexion », ou traitement de la réponse finale par `iacli`). Le benchmark compte aujourd'hui l'erreur avant de regarder le dossier ; il pourrait préciser quand l'état final est pourtant correct. Il a aussi réclamé `run_shell` pour lancer les tests, ce qui rejoint la phase 2 (S13).
+
 ## Suite
 
 Les modèles à 15/15 sur cette machine sont maintenant `qwen2.5-coder:7b`, `qwen3:8b`, `granite4.1:8b` et `qwen3.5:4b`. À décider : lequel recommander par défaut, après des scénarios plus difficiles et une mesure en conditions du protocole. Restent à voir `qwen3.5:9b`, `gemma4` et `granite4.1:3b` (priorité 2).
