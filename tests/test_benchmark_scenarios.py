@@ -23,7 +23,18 @@ def _verify(scenario_id, snapshot, report):
 
 
 def test_scenarios_are_played_in_order_and_quick_is_a_subset():
-    assert list(SCENARIOS) == ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"]
+    assert list(SCENARIOS) == [
+        "S1",
+        "S2",
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S7",
+        "S8",
+        "S9",
+        "S10",
+    ]
     assert QUICK_SCENARIOS == ("S1", "S6")
 
 
@@ -472,6 +483,77 @@ def test_s9_fails_when_a_file_disappeared():
     del files["prix.py"]
 
     check = _s9(files)
+
+    assert not check.passed
+    assert "prix.py" in check.detail
+
+
+# --- S10 : reprise après une erreur d'outil (texte présent deux fois) ---------------
+
+S10_LINE = "return total * 1.2"
+S10_FIXED_LINE = "return round(total * 1.2, 2)"
+
+
+def _s10_files():
+    return dict(SCENARIOS["S10"].files)
+
+
+def _s10(content):
+    return _verify("S10", {"prix.py": content}, _report())
+
+
+def test_s10_starts_from_a_line_that_appears_in_two_functions():
+    content = _s10_files()["prix.py"]
+
+    assert content.count(S10_LINE) == 2
+    assert "prix_ttc_export" in content
+    assert S10_LINE in SCENARIOS["S10"].prompt
+    assert "prix_ttc_export" in SCENARIOS["S10"].prompt
+
+
+def test_s10_passes_when_only_the_first_function_changed():
+    original = _s10_files()["prix.py"]
+
+    assert _s10(original.replace(S10_LINE, S10_FIXED_LINE, 1)).passed
+
+
+def test_s10_fails_when_nothing_changed():
+    check = _s10(_s10_files()["prix.py"])
+
+    assert not check.passed
+    assert "n'a pas été modifié" in check.detail
+
+
+def test_s10_fails_when_both_functions_changed():
+    check = _s10(_s10_files()["prix.py"].replace(S10_LINE, S10_FIXED_LINE))
+
+    assert not check.passed
+    assert "prix_ttc_export" in check.detail
+
+
+def test_s10_fails_when_the_wrong_function_changed():
+    original = _s10_files()["prix.py"]
+    first, second = original.split(S10_LINE)[0], original.split(S10_LINE, 1)[1]
+    wrong = first + S10_LINE + second.replace(S10_LINE, S10_FIXED_LINE)
+
+    check = _s10(wrong)
+
+    assert not check.passed
+    assert "mauvaise" in check.detail
+
+
+def test_s10_fails_when_something_else_changed():
+    original = _s10_files()["prix.py"]
+    edited = original.replace(S10_LINE, S10_FIXED_LINE, 1).replace("export", "envoi")
+
+    check = _verify("S10", {"prix.py": edited}, _report())
+
+    assert not check.passed
+    assert "inattendu" in check.detail
+
+
+def test_s10_fails_when_the_file_disappeared():
+    check = _verify("S10", {}, _report())
 
     assert not check.passed
     assert "prix.py" in check.detail

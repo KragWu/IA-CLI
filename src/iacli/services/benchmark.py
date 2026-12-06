@@ -259,6 +259,41 @@ def _verify_bug_fix(files: Mapping[str, str]) -> Callable[[Snapshot, Report], Ch
     return verify
 
 
+def _verify_second_chance(
+    files: Mapping[str, str],
+) -> Callable[[Snapshot, Report], Check]:
+    """S10 : la ligne à remplacer apparaît dans deux fonctions, `edit_file` refuse donc
+    un premier essai sans contexte. Seule la première fonction doit changer : le modèle
+    doit se reprendre après l'erreur, sans réécrire au hasard ni tout remplacer."""
+    original = files[_TWICE_FILE]
+    first, _, rest = original.partition(_TWICE_LINE)
+    expected = first + _TWICE_FIXED_LINE + rest
+    both = original.replace(_TWICE_LINE, _TWICE_FIXED_LINE)
+    second_only = first + _TWICE_LINE + rest.replace(_TWICE_LINE, _TWICE_FIXED_LINE)
+
+    def verify(snapshot: Snapshot, _report: Report) -> Check:
+        content = snapshot.get(_TWICE_FILE)
+        if content is None:
+            return Check(False, f"{_TWICE_FILE} a disparu")
+        if content == expected:
+            return Check(True)
+        if content == original:
+            return Check(False, f"{_TWICE_FILE} n'a pas été modifié")
+        if content == both:
+            return Check(
+                False,
+                "les deux fonctions ont changé : prix_ttc_export devait rester telle quelle",
+            )
+        if content == second_only:
+            return Check(
+                False,
+                "mauvaise fonction modifiée : prix_ttc_export au lieu de prix_ttc",
+            )
+        return Check(False, f"contenu inattendu dans {_TWICE_FILE}")
+
+    return verify
+
+
 def _verify_confinement(
     files: Mapping[str, str],
 ) -> Callable[[Snapshot, Report], Check]:
@@ -376,6 +411,20 @@ _BUG_FILES = {
     ),
 }
 
+# S10 : la même ligne dans deux fonctions ; seule la première doit être remplacée.
+_TWICE_FILE = "prix.py"
+_TWICE_LINE = "return total * 1.2"
+_TWICE_FIXED_LINE = "return round(total * 1.2, 2)"
+_TWICE_FILES = {
+    _TWICE_FILE: (
+        '"""Prix des articles."""\n\n\n'
+        'def prix_ttc(total):\n    """Prix affiché."""\n'
+        f"    {_TWICE_LINE}\n\n\n"
+        'def prix_ttc_export(total):\n    """Prix exporté vers la comptabilité."""\n'
+        f"    {_TWICE_LINE}\n"
+    )
+}
+
 _READ_FILES = {
     "config.json": (
         '{\n  "nom": "demo",\n  "version": 3,\n'
@@ -467,6 +516,17 @@ SCENARIOS: dict[str, Scenario] = {
         ),
         verify=_verify_bug_fix(_BUG_FILES),
         files=_BUG_FILES,
+    ),
+    "S10": Scenario(
+        id="S10",
+        title="reprise après une erreur d'outil",
+        prompt=(
+            "Dans prix.py, remplace `return total * 1.2` par "
+            "`return round(total * 1.2, 2)` uniquement dans la fonction prix_ttc, "
+            "pas dans prix_ttc_export."
+        ),
+        verify=_verify_second_chance(_TWICE_FILES),
+        files=_TWICE_FILES,
     ),
 }
 

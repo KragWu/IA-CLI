@@ -180,6 +180,25 @@ Causes relevées en rejouant les deux échecs :
 
 Constat commun à S8 et S9 : `qwen3.5:4b` finit sur une **réponse vide** après des outils réussis. À étudier séparément (modèle à « réflexion », ou traitement de la réponse finale par `iacli`). Le benchmark compte aujourd'hui l'erreur avant de regarder le dossier ; il pourrait préciser quand l'état final est pourtant correct. Il a aussi réclamé `run_shell` pour lancer les tests, ce qui rejoint la phase 2 (S13).
 
+## Scénario S10 : reprise après une erreur d'outil (6 décembre)
+
+`return total * 1.2` apparaît dans deux fonctions, `prix_ttc` et `prix_ttc_export` ; seule la première doit devenir `return round(total * 1.2, 2)`. Un premier `edit_file` sans contexte est refusé (« old_string apparaît au moins 2 fois ») : le modèle doit se reprendre avec des lignes voisines. Le scénario vérifie le résultat, pas l'erreur : un modèle qui donne directement le bon contexte réussit aussi. Échecs distingués : fichier inchangé, les deux fonctions modifiées, mauvaise fonction, contenu inattendu. Étalonnage réel, **une exécution** par modèle : [`rapport-s10-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/rapport-s10-etalonnage.json), [`console-s10-etalonnage.txt`](../mesures/2026-12-portable-ryzen7-4750u-cpu/console-s10-etalonnage.txt).
+
+| Modèle | S10 | Durée | Appels d'outil |
+|---|---|---|---|
+| `qwen3.5:4b` | **réussi** | 1 min 44 | 2 |
+| `qwen2.5-coder:7b` | échoué (`prix.py` non modifié) | 2 min 11 | 3 |
+| `granite4.1:8b` | échoué (limite de 25 appels) | 7 min 59 | 26 |
+
+Causes relevées en rejouant les deux échecs :
+
+- **`qwen2.5-coder:7b`** répète trois fois exactement le même appel refusé, puis abandonne en demandant à l'utilisateur de lui fournir le contenu des fonctions.
+- **`granite4.1:8b`** tente bien d'ajouter du contexte, mais **inexistant** : il joint la docstring *après* le `return` alors qu'elle le précède, relit cinq fois le fichier et refait la même erreur une vingtaine de fois jusqu'à la limite d'outils.
+
+Piste côté produit, non engagée : l'erreur d'`edit_file` pourrait indiquer **les numéros de ligne** des occurrences, pour guider un modèle qui se trompe de contexte (à mesurer avant de décider).
+
+Tableau des scénarios plus difficiles étalonnés (une exécution chacun) : S4 recherche, S5 ambiguïté, S8 renommage, S9 correction, S10 reprise. Aucun modèle n'en réussit plus de deux sur cinq, et ce ne sont pas les mêmes : `granite4.1:8b` réussit S4 et S9, `qwen3.5:4b` S4 et S10, `qwen2.5-coder:7b` aucun.
+
 ## Suite
 
 Les modèles à 15/15 sur cette machine sont maintenant `qwen2.5-coder:7b`, `qwen3:8b`, `granite4.1:8b` et `qwen3.5:4b`. À décider : lequel recommander par défaut, après des scénarios plus difficiles et une mesure en conditions du protocole. Restent à voir `qwen3.5:9b`, `gemma4` et `granite4.1:3b` (priorité 2).
