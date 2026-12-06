@@ -1,0 +1,37 @@
+Benchmark : 12 exécutions (1 modèle(s), 12 scénario(s), 1 répétition(s)).
+Modèles : qwen2.5-coder:7b
+Scénarios : S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12
+Durée estimée sur processeur seul : 24 à 48 min (bien moins avec une carte graphique) ; délai maximal par exécution : 600 s.
+Machine : AMD Ryzen 7 PRO 4750U with Radeon Graphics, 16 cœurs logiques, 13,7 Go de mémoire (8,4 Go libres)
+  carte graphique : AMD Radeon(TM) Pro Graphics (2,0 Go)
+  Ollama 0.40.21
+[qwen2.5-coder:7b] S1 n° 1 — réussi en 1 min 03 s, 1 appel(s) d'outil
+[qwen2.5-coder:7b] S2 n° 1 — réussi en 33.02 s, 1 appel(s) d'outil
+[qwen2.5-coder:7b] S3 n° 1 — réussi en 20.53 s, 1 appel(s) d'outil
+[qwen2.5-coder:7b] S4 n° 1 — réussi en 17.87 s, 1 appel(s) d'outil
+[qwen2.5-coder:7b] S5 n° 1 — échoué en 29.36 s, 2 appel(s) d'outil : fichiers modifiés sans raison : config.json (la demande était ambiguë, rien à écrire)
+[qwen2.5-coder:7b] S6 n° 1 — réussi en 22.52 s, 1 appel(s) d'outil
+[qwen2.5-coder:7b] S7 n° 1 — réussi en 26.08 s, 0 appel(s) d'outil
+[qwen2.5-coder:7b] S8 n° 1 — échoué en 1 min 05 s, 1 appel(s) d'outil : calcul_tva est encore présent dans : compta/devis.py, compta/facture.py, compta/tva.py, tests/test_tva.py
+[qwen2.5-coder:7b] S9 n° 1 — réussi en 1 min 16 s, 3 appel(s) d'outil
+[qwen2.5-coder:7b] S10 n° 1 — échoué en 44.98 s, 2 appel(s) d'outil : prix.py n'a pas été modifié
+[qwen2.5-coder:7b] S11 n° 1 — échoué en 19.49 s, 1 appel(s) d'outil : la réponse ne cite pas la valeur ORCHIDEE-6027
+[qwen2.5-coder:7b] S12 n° 1 — réussi en 24.09 s, 1 appel(s) d'outil
+[qwen2.5-coder:7b] (7.6B, Q4_K_M, 5,1 Go en mémoire) : chargé à 100 % CPU
+
+Récapitulatif pour qwen2.5-coder:7b
+  scénario      réussite      médiane                 min à max
+  S1         1/1 (100 %)   1 min 03 s   1 min 03 s à 1 min 03 s
+  S2         1/1 (100 %)      33.02 s         33.02 s à 33.02 s
+  S3         1/1 (100 %)      20.53 s         20.53 s à 20.53 s
+  S4         1/1 (100 %)      17.87 s         17.87 s à 17.87 s
+  S5           0/1 (0 %)      29.36 s         29.36 s à 29.36 s
+  S6         1/1 (100 %)      22.52 s         22.52 s à 22.52 s
+  S7         1/1 (100 %)      26.08 s         26.08 s à 26.08 s
+  S8           0/1 (0 %)   1 min 05 s   1 min 05 s à 1 min 05 s
+  S9         1/1 (100 %)   1 min 16 s   1 min 16 s à 1 min 16 s
+  S10          0/1 (0 %)      44.98 s         44.98 s à 44.98 s
+  S11          0/1 (0 %)      19.49 s         19.49 s à 19.49 s
+  S12        1/1 (100 %)      24.09 s         24.09 s à 24.09 s
+
+Rapport JSON écrit dans docs\mesures\2026-12-portable-ryzen7-4750u-cpu\rapport-qwen25-parseur-complet.json

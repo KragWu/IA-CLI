@@ -26,10 +26,15 @@ Un parseur **pur** (sans entrée-sortie) convertit ces textes en vrais `tool_cal
 
 - le JSON est lu par `json.JSONDecoder.raw_decode`, pas par expression régulière ;
 - une balise n'est un appel que si du JSON (`{` ou `[`) la suit et qu'elle n'est pas citée dans du code markdown ;
+- la forme `nom_d_outil {arguments}` (aussi `nom: {…}` et `nom({…})`) est reconnue quand **tout** le message en est fait, pour des outils connus (ajoutée le 6 décembre 2026, voir ci-dessous) ;
 - une balise illisible donne un `MalformedToolCall` : l'erreur est **renvoyée au modèle** pour qu'il corrige, avec son propre budget de réessais ;
 - si `done_reason == "length"` coupe l'appel, un message dédié suggère `num_ctx`.
 
 Le parseur a été extrait du graphe dans la PR #31 pour être testé isolément.
+
+### Ajout du 6 décembre 2026 : la forme `nom_d_outil {arguments}`
+
+Le scénario S4 du benchmark a montré que `qwen2.5-coder:7b` répond, sans appel natif, exactement `search_files {"query": "def calculer_remise"}` (trois fois sur trois en rejeu) : ni `"name"`, ni `"arguments"`, donc aucune forme ci-dessus ne s'appliquait, aucun outil n'était exécuté et ce texte devenait la réponse finale. `parse_named_tool_calls` reconnaît cette forme. Garde-fous : le nom doit être celui d'un outil connu, les arguments un objet JSON lu par `raw_decode`, et le message entier ne doit contenir que de tels appels (une phrase qui cite un appel, un appel suivi de prose, un bloc de code markdown restent des réponses). Écarté : accepter l'appel au milieu de prose, qui produirait des faux positifs sur les explications d'usage.
 
 ## Alternatives écartées
 
