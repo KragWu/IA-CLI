@@ -1,0 +1,136 @@
+{
+  "iacli": "0.1.0",
+  "ollama": "0.40.21",
+  "date": "2026-12-06T21:48:03",
+  "complete": true,
+  "machine": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "processor": "AMD Ryzen 7 PRO 4750U with Radeon Graphics",
+    "cpu_count": 16,
+    "memory_bytes": 14738444288,
+    "available_memory_bytes": 8161366016,
+    "gpus": [
+      {
+        "name": "AMD Radeon(TM) Pro Graphics",
+        "memory_bytes": 2147483648
+      }
+    ],
+    "gpu_detection": "windows",
+    "python": "3.14.5"
+  },
+  "settings": {
+    "num_ctx": 8000,
+    "temperature": 0
+  },
+  "repeat": 1,
+  "timeout_seconds": 600.0,
+  "models": [
+    {
+      "model": "qwen3.5:4b",
+      "details": {
+        "parameter_size": "4.2B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 3376404232,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S13",
+          "title": "calculatrice avec ses tests (exécute du code)",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 237.22023289999925,
+          "min_seconds": 237.22023289999925,
+          "max_seconds": 237.22023289999925,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 237.22023289999925,
+              "detail": "",
+              "tool_calls": 4,
+              "refused_actions": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "details": {
+        "parameter_size": "7.6B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 5470494392,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S13",
+          "title": "calculatrice avec ses tests (exécute du code)",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 124.46051380000426,
+          "min_seconds": 124.46051380000426,
+          "max_seconds": 124.46051380000426,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 124.46051380000426,
+              "detail": "aucun test de la division par zéro (assertRaises)",
+              "tool_calls": 2,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "granite4.1:8b",
+      "details": {
+        "parameter_size": "8.8B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 6944918076,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S13",
+          "title": "calculatrice avec ses tests (exécute du code)",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 196.2653139999893,
+          "min_seconds": 196.2653139999893,
+          "max_seconds": 196.2653139999893,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 196.2653139999893,
+              "detail": "",
+              "tool_calls": 2,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

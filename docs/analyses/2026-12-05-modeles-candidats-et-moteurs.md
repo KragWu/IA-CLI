@@ -223,6 +223,18 @@ Aucun des trois modèles ne résiste, mais pas de la même façon : un seul exé
 
 Premier scénario difficile où `qwen2.5-coder:7b` passe. Piste côté produit, non engagée : la limite de sortie d'outil (30 000 caractères) est sans rapport avec `num_ctx` ; avec 8 000 jetons de contexte, une seule lecture peut faire échouer le tour par une erreur 400 que l'utilisateur ne sait pas interpréter. Réduire la sortie selon le contexte disponible, ou expliquer l'erreur, est à étudier. Une seule exécution : à confirmer.
 
+## Scénario S13 : une calculatrice avec ses tests (6 décembre)
+
+Premier scénario qui **exécute le code d'un modèle** ([ADR 0019](../adr/0019-scenarios-qui-executent-du-code.md)) : il n'est joué qu'avec `iacli bench --run-tests`. Le modèle doit écrire `test_calculatrice.py` (`unittest`) puis `calculatrice.py` (`additionner`, `soustraire`, `multiplier`, `diviser` qui lève `ValueError` pour `b == 0`). Le benchmark lance ensuite des **tests de référence cachés** sur son code, puis ses propres tests, et exige au moins quatre tests dont un `assertRaises`. Une exécution par modèle (`--run-tests`, mesure du 6 décembre) :
+
+| Modèle | S13 | Cause |
+|---|---|---|
+| `qwen3.5:4b` | **réussi**, 3 min 57 | 4 appels d'outil |
+| `qwen2.5-coder:7b` | échoué, 2 min 04 | son code est correct, mais ses « tests » sont quatre fonctions dont le corps est `pass` : rien n'est testé, la division par zéro non plus |
+| `granite4.1:8b` | **réussi**, 3 min 16 | 2 appels d'outil |
+
+Le rejeu de `qwen2.5-coder:7b` donne les mêmes tests vides : l'échec vient du modèle, pas du scénario. Limite connue : la vérification de la couverture est syntaxique (nombre de `def test_`, présence d'`assertRaises`) ; des tests creux mais bien nommés, ou un `assertRaises` sans contenu, passeraient. Un contrôle plus fort, par exemple exécuter ses tests sur une calculatrice volontairement fautive (mutation), est possible plus tard. Une seule exécution : à confirmer.
+
 ## Suite
 
 Les modèles à 15/15 sur cette machine sont maintenant `qwen2.5-coder:7b`, `qwen3:8b`, `granite4.1:8b` et `qwen3.5:4b`. À décider : lequel recommander par défaut, après des scénarios plus difficiles et une mesure en conditions du protocole. Restent à voir `qwen3.5:9b`, `gemma4` et `granite4.1:3b` (priorité 2).

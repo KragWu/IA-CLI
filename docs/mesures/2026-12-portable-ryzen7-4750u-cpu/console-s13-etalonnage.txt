@@ -1,0 +1,27 @@
+Benchmark : 3 exécutions (3 modèle(s), 1 scénario(s), 1 répétition(s)).
+Modèles : qwen3.5:4b, qwen2.5-coder:7b, granite4.1:8b
+Scénarios : S13
+Durée estimée sur processeur seul : 6 à 12 min (bien moins avec une carte graphique) ; délai maximal par exécution : 600 s.
+Machine : AMD Ryzen 7 PRO 4750U with Radeon Graphics, 16 cœurs logiques, 13,7 Go de mémoire (7,6 Go libres)
+  carte graphique : AMD Radeon(TM) Pro Graphics (2,0 Go)
+  Ollama 0.40.21
+[qwen3.5:4b] S13 n° 1 — réussi en 3 min 57 s, 4 appel(s) d'outil
+[qwen3.5:4b] (4.2B, Q4_K_M, 3,1 Go en mémoire) : chargé à 100 % CPU
+[qwen2.5-coder:7b] S13 n° 1 — échoué en 2 min 04 s, 2 appel(s) d'outil : aucun test de la division par zéro (assertRaises)
+[qwen2.5-coder:7b] (7.6B, Q4_K_M, 5,1 Go en mémoire) : chargé à 100 % CPU
+[granite4.1:8b] S13 n° 1 — réussi en 3 min 16 s, 2 appel(s) d'outil
+[granite4.1:8b] (8.8B, Q4_K_M, 6,5 Go en mémoire) : chargé à 100 % CPU
+
+Récapitulatif pour qwen3.5:4b
+  scénario      réussite      médiane                 min à max
+  S13        1/1 (100 %)   3 min 57 s   3 min 57 s à 3 min 57 s
+
+Récapitulatif pour qwen2.5-coder:7b
+  scénario      réussite      médiane                 min à max
+  S13          0/1 (0 %)   2 min 04 s   2 min 04 s à 2 min 04 s
+
+Récapitulatif pour granite4.1:8b
+  scénario      réussite      médiane                 min à max
+  S13        1/1 (100 %)   3 min 16 s   3 min 16 s à 3 min 16 s
+
+Rapport JSON écrit dans docs\mesures\2026-12-portable-ryzen7-4750u-cpu\rapport-s13-etalonnage.json

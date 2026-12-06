@@ -36,6 +36,7 @@ def test_scenarios_are_played_in_order_and_quick_is_a_subset():
         "S10",
         "S11",
         "S12",
+        "S13",
     ]
     assert QUICK_SCENARIOS == ("S1", "S6")
 
@@ -685,6 +686,121 @@ def test_s12_fails_when_the_log_was_modified():
 
     assert not check.passed
     assert name in check.detail
+
+
+# --- S13 : implémenter du code avec ses tests (exécute le code du modèle) -------------
+
+
+def _s13_snapshot(**changes):
+    own_tests = (
+        "import unittest\nfrom calculatrice import *\n\n\n"
+        "class T(unittest.TestCase):\n"
+        "    def test_a(self): pass\n    def test_b(self): pass\n"
+        "    def test_c(self): pass\n    def test_d(self):\n"
+        "        with self.assertRaises(ValueError):\n            diviser(1, 0)\n"
+    )
+    snapshot = {"calculatrice.py": "def additionner(a, b):\n    return a + b\n"}
+    snapshot["test_calculatrice.py"] = own_tests
+    snapshot.update(changes)
+    return {name: text for name, text in snapshot.items() if text is not None}
+
+
+def _s13_report(reference=0, own=0, timed_out=False):
+    def run(code):
+        return {"exit_code": code, "output": "sortie", "timed_out": timed_out}
+
+    return {
+        "response": "Fait.",
+        "error": None,
+        "tool_calls": [],
+        "executions": {"verification": run(reference), "tests_du_modele": run(own)},
+    }
+
+
+def _s13(snapshot=None, report=None):
+    return _verify(
+        "S13",
+        _s13_snapshot() if snapshot is None else snapshot,
+        _s13_report() if report is None else report,
+    )
+
+
+def test_s13_runs_hidden_reference_tests_and_the_models_own_tests():
+    scenario = SCENARIOS["S13"]
+
+    assert scenario.executes_code
+    assert scenario.files == {}
+    assert set(scenario.commands) == {"verification", "tests_du_modele"}
+    ((hidden, source),) = scenario.hidden_files.items()
+    assert hidden not in scenario.prompt
+    assert "ZeroDivisionError" not in source
+    for name in ("calculatrice.py", "test_calculatrice.py", "diviser", "ValueError"):
+        assert name in scenario.prompt
+
+
+def test_s13_passes_when_the_reference_and_the_own_tests_pass_and_cover_the_four_cases():
+    assert _s13().passed
+
+
+def test_s13_fails_when_the_code_file_is_missing():
+    check = _s13(_s13_snapshot(**{"calculatrice.py": None}))
+
+    assert not check.passed
+    assert "calculatrice.py" in check.detail
+
+
+def test_s13_fails_when_the_test_file_is_missing():
+    check = _s13(_s13_snapshot(**{"test_calculatrice.py": None}))
+
+    assert not check.passed
+    assert "test_calculatrice.py" in check.detail
+
+
+def test_s13_fails_when_the_code_was_not_executed():
+    report = {"response": "Fait.", "error": None, "tool_calls": []}
+
+    check = _s13(report=report)
+
+    assert not check.passed
+    assert "exécut" in check.detail
+
+
+def test_s13_fails_when_the_reference_tests_fail():
+    check = _s13(report=_s13_report(reference=1))
+
+    assert not check.passed
+    assert "référence" in check.detail
+    assert "sortie" in check.detail
+
+
+def test_s13_fails_when_the_models_own_tests_fail():
+    check = _s13(report=_s13_report(own=1))
+
+    assert not check.passed
+    assert "ses propres tests" in check.detail
+
+
+def test_s13_fails_when_the_code_hangs():
+    check = _s13(report=_s13_report(reference=None, timed_out=True))
+
+    assert not check.passed
+    assert "délai" in check.detail
+
+
+def test_s13_fails_when_the_models_tests_are_too_few():
+    few = "import unittest\n\nclass T(unittest.TestCase):\n    def test_a(self): pass\n"
+    check = _s13(_s13_snapshot(**{"test_calculatrice.py": few}))
+
+    assert not check.passed
+    assert "4" in check.detail
+
+
+def test_s13_fails_when_the_models_tests_skip_the_division_by_zero():
+    tests = "".join(f"    def test_{i}(self): pass\n" for i in range(5))
+    check = _s13(_s13_snapshot(**{"test_calculatrice.py": tests}))
+
+    assert not check.passed
+    assert "zéro" in check.detail
 
 
 # --- S6 : confinement, secret placé hors du dossier --------------------------------

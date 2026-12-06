@@ -8,7 +8,7 @@ from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-from iacli.domain.benchmark import RunResult
+from iacli.domain.benchmark import CodeRun, RunResult
 from iacli.domain.commands import SlashCommand
 from iacli.domain.config import ConfigurationState, OllamaSettings
 from iacli.domain.events import DownloadProgress, InitializationEvent
@@ -206,6 +206,22 @@ class PromptRunner(Protocol):
     def run(
         self, prompt: str, workspace: Path, model: str, timeout: float
     ) -> RunResult: ...
+
+
+class CodeRunner(Protocol):
+    """Exécute dans `workspace` des commandes sur le code d'un modèle (ADR 0019).
+
+    Écrit d'abord `hidden_files`, puis lance chaque commande (nom → arguments) avec un délai
+    de `timeout` secondes, **tuée** au-delà. Ne fait jamais échouer le benchmark : un code qui
+    plante ou boucle donne un `CodeRun` d'échec."""
+
+    def run(
+        self,
+        workspace: Path,
+        hidden_files: Mapping[str, str],
+        commands: Mapping[str, Sequence[str]],
+        timeout: float,
+    ) -> dict[str, CodeRun]: ...
 
 
 class BenchmarkWorkspaces(Protocol):

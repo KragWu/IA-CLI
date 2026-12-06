@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from iacli.domain.benchmark import RunResult, Verdict
-from iacli.services.benchmark import SCENARIOS, run_benchmark
+from iacli.domain.benchmark import Check, CodeRun, RunResult, Scenario, Verdict
+from iacli.services.benchmark import CODE_TIMEOUT, SCENARIOS, run_benchmark
 
 S1 = SCENARIOS["S1"]
 
@@ -189,3 +189,115 @@ def test_the_outside_files_of_a_scenario_reach_the_workspaces():
     run_benchmark([SCENARIOS["S6"]], "m", runner=runner, workspaces=workspaces)
 
     assert received["outside"] == dict(SCENARIOS["S6"].outside)
+
+
+# --- Scénarios qui exécutent du code (ADR 0019) -----------------------------------
+
+
+class FakeCodeRunner:
+    """Joue le rôle de `CodeRunner` : consigne les appels, renvoie des sorties fixées."""
+
+    def __init__(self, workspaces, outcomes=None):
+        self.workspaces = workspaces
+        self.outcomes = outcomes
+        self.calls = []
+
+    def run(self, workspace, hidden_files, commands, timeout):
+        assert workspace in self.workspaces.open, "le dossier jetable doit exister"
+        self.calls.append((workspace, dict(hidden_files), dict(commands), timeout))
+        if self.outcomes is not None:
+            return self.outcomes
+        return {name: CodeRun(0, "OK") for name in commands}
+
+
+def _executing_scenario(verify=None):
+    def default_verify(_snapshot, report):
+        runs = report.get("executions")
+        return Check(bool(runs) and runs["tests"]["exit_code"] == 0, "tests rouges")
+
+    return Scenario(
+        id="SX",
+        title="exécute du code",
+        prompt="Écris du code.",
+        verify=verify or default_verify,
+        hidden_files={"verif.py": "print('ok')"},
+        commands={"tests": ("python", "verif.py")},
+    )
+
+
+def _bench_executing(behaviour, *, outcomes=None, timeout=77.0, with_runner=True):
+    workspaces = FakeWorkspaces()
+    runner = FakeRunner(workspaces, behaviour)
+    code_runner = FakeCodeRunner(workspaces, outcomes) if with_runner else None
+    scenario = _executing_scenario()
+    runs = run_benchmark(
+        [scenario],
+        "m",
+        runner=runner,
+        workspaces=workspaces,
+        code_runner=code_runner,
+        timeout=timeout,
+    )
+    return runs, runner, code_runner
+
+
+def _ok(_files, _prompt):
+    return RunResult(0, _report(), 3.0)
+
+
+def test_a_scenario_that_executes_code_declares_it():
+    assert _executing_scenario().executes_code
+    assert not SCENARIOS["S1"].executes_code
+
+
+def test_executions_are_given_to_the_verification_and_the_hidden_files_to_the_runner():
+    runs, _, code_runner = _bench_executing(_ok)
+
+    assert runs[0].verdict is Verdict.PASSED
+    assert code_runner.calls[0][1:3] == (
+        {"verif.py": "print('ok')"},
+        {"tests": ("python", "verif.py")},
+    )
+
+
+def test_failing_executions_fail_the_scenario():
+    runs, _, _ = _bench_executing(_ok, outcomes={"tests": CodeRun(1, "rouge")})
+
+    assert runs[0].verdict is Verdict.FAILED
+    assert runs[0].detail == "tests rouges"
+
+
+def test_executions_get_their_own_timeout_not_the_models():
+    _, _, code_runner = _bench_executing(_ok, timeout=900.0)
+
+    assert code_runner.calls[0][3] == CODE_TIMEOUT
+
+
+def test_code_is_not_run_when_the_model_turn_timed_out():
+    runs, _, code_runner = _bench_executing(
+        lambda _files, _prompt: RunResult(None, None, 600.0, timed_out=True)
+    )
+
+    assert runs[0].verdict is Verdict.TIMED_OUT
+    assert code_runner.calls == []
+
+
+def test_code_is_not_run_when_the_model_reported_an_error():
+    runs, _, code_runner = _bench_executing(
+        lambda _files, _prompt: RunResult(1, _report(error="boom"), 3.0)
+    )
+
+    assert runs[0].verdict is Verdict.FAILED
+    assert code_runner.calls == []
+
+
+def test_a_scenario_that_executes_code_is_refused_without_a_code_runner():
+    workspaces = FakeWorkspaces()
+    runner = FakeRunner(workspaces, _ok)
+
+    with pytest.raises(ValueError, match="SX"):
+        run_benchmark(
+            [_executing_scenario()], "m", runner=runner, workspaces=workspaces
+        )
+
+    assert runner.calls == []
