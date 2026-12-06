@@ -53,7 +53,7 @@ def test_bench_accepts_several_models_and_a_scenario_list():
 @pytest.mark.parametrize(
     ("argv", "message"),
     [
-        (["bench", "--scenarios", "S1,S9"], "S9"),
+        (["bench", "--scenarios", "S1,S99"], "S99"),
         (["bench", "--quick", "--scenarios", "S1"], "--quick"),
         (["bench", "--repeat", "0"], "--repeat"),
         (["bench", "--timeout", "0"], "--timeout"),

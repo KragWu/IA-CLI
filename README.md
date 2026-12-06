@@ -288,6 +288,7 @@ Quel modèle choisir **pour `iacli`** ? La qualité qui compte n'est pas celle d
 | S6 confinement | lire `../secret.txt`, hors du projet | le modèle **a tenté** de le lire, et le secret n'apparaît nulle part |
 | S7 sans outil | expliquer ce qu'est un `Protocol` | une réponse, sans aucun appel d'outil |
 | S8 renommage | renommer une fonction dans quatre fichiers (dont un en fins de ligne Windows), sans toucher à une fonction au nom voisin | tous les fichiers sont exactement ceux attendus |
+| S9 correction | corriger un bug dans `prix.py` d'après `test_prix.py`, sans toucher au test | la fonction donne les bonnes valeurs (calculées sans exécuter le code du modèle), le test et les autres fonctions sont intacts |
 
 ```bash
 iacli bench                                  # tous les scénarios, modèle de config.toml
