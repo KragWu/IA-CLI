@@ -145,6 +145,24 @@ Causes relevées en rejouant les échecs (une exécution chacune) :
 
 Les deux scénarios séparent maintenant les modèles, qui étaient tous à 15/15. S5 n'est réussi par aucun des trois : c'est une mesure, pas un défaut du scénario (la vérification exige un outil appelé, aucun fichier écrit ou créé, et les deux chemins cités). À répéter trois fois avant de conclure.
 
+## Scénario S8 : renommer une fonction dans plusieurs fichiers (6 décembre)
+
+`calcul_tva` devient `calculer_tva` dans quatre fichiers (dont `devis.py` en fins de ligne Windows), sans toucher à `calcul_tva_reduite`, qui appelle la première. Étalonnage réel, **une exécution** par modèle : [`rapport-s8-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/rapport-s8-etalonnage.json), [`console-s8-etalonnage.txt`](../mesures/2026-12-portable-ryzen7-4750u-cpu/console-s8-etalonnage.txt).
+
+| Modèle | S8 | Durée | Appels d'outil |
+|---|---|---|---|
+| `qwen2.5-coder:7b` | échoué | 1 min 07 | 1 |
+| `qwen3.5:4b` | échoué | 3 min 20 | 7 |
+| `granite4.1:8b` | échoué | 7 min 58 | 26 |
+
+Causes relevées en rejouant chaque cas :
+
+- **`qwen2.5-coder:7b`** : un seul `search_files`, puis il écrit lui-même un faux bloc `<tool_response>` listant des lignes qui n'existent pas. Aucun fichier modifié.
+- **`qwen3.5:4b`** : cherche, lit, puis fait quatre `edit_file` ciblés (définition, appel dans `tva.py`, puis un appel dans chacun des trois autres fichiers). Il **oublie les lignes d'import** et une occurrence dans `devis.py`, puis termine sur une réponse vide, que `iacli` signale comme erreur. Presque réussi : le scénario est faisable.
+- **`granite4.1:8b`** : répète 22 fois le même `edit_file` avec `old_string` = `calcul_tva`, qui apparaît plusieurs fois dans le fichier, donc refusé (une seule occurrence exigée, ADR 0006). Il ne s'adapte pas à l'erreur et atteint la limite de 25 appels. Aucun fichier modifié.
+
+Le scénario est difficile mais atteignable, et les échecs sont des défauts de modèles : on le garde tel quel. Deux pistes, hors de ce périmètre : la réponse vide de `qwen3.5:4b` après des outils réussis (modèle à « réflexion » ? à vérifier), et le fait que `granite4.1:8b` ne tire pas parti du message d'erreur d'`edit_file`.
+
 ## Suite
 
 Les modèles à 15/15 sur cette machine sont maintenant `qwen2.5-coder:7b`, `qwen3:8b`, `granite4.1:8b` et `qwen3.5:4b`. À décider : lequel recommander par défaut, après des scénarios plus difficiles et une mesure en conditions du protocole. Restent à voir `qwen3.5:9b`, `gemma4` et `granite4.1:3b` (priorité 2).

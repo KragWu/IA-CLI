@@ -513,7 +513,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Mesurer des modèles sur des scénarios fixes (ADR 0017)",
         description=(
             "Joue des scénarios fixes (S1 création, S2 édition, S3 lecture, "
-            "S4 recherche, S5 ambiguïté, S6 confinement, S7 sans outil) dans des "
+            "S4 recherche, S5 ambiguïté, S6 confinement, S7 sans outil, S8 renommage) dans des "
             "dossiers jetables et vérifie le "
             "résultat. Sur processeur seul, comptez 2 à 4 min par exécution."
         ),
