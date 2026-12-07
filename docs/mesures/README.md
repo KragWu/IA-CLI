@@ -19,7 +19,7 @@ Une ligne *provisoire* vient d'une mesure incomplète : modèles de référence 
 - **Une fiche décrit une machine, pas un modèle.** `qwen2.5-coder:7b` plus rapide que `qwen3:8b` sur processeur seul ne dit rien de l'ordre entre eux sur une carte graphique.
 - **La réussite passe avant la durée.** Un modèle rapide qui échoue une demande sur trois fait perdre plus de temps qu'il n'en gagne.
 - **Les chiffres ont une date.** Une nouvelle version d'`iacli` ou d'Ollama peut les changer : chaque fiche donne ses versions, et le `rapport.json` à côté d'elle permet de vérifier chaque chiffre.
-- **`mistral:latest` est un témoin.** Il ne sait pas appeler les outils d'`iacli` : il échoue les scénarios d'écriture et de lecture sur toutes les machines. Ce n'est pas une information sur la machine.
+- **`mistral:latest` est un témoin.** Il n'émet pas d'appel d'outil natif. Depuis le 7 décembre 2026, `iacli` lit ses appels écrits en pseudo-code Python ([ADR 0023](../adr/0023-appels-en-pseudo-code-pour-mistral.md)) : 4 scénarios réussis sur 12 au lieu de 1. Il reste faible quelle que soit la machine : ses échecs ne disent rien de la machine.
 
 ## Ajouter une machine
 

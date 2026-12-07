@@ -178,6 +178,9 @@ Détails de fonctionnement :
   à l'entrée du chat, avec un délai maximal de 600 secondes (l'arbre de processus est alors arrêté). La réponse
   commence par `Code de sortie : N`. La sortie standard et la sortie d'erreur sont tronquées séparément
   (`[sortie tronquée]`) afin qu'une longue sortie n'efface pas l'erreur.
+- **Avec `ministral-3`** : l'invite système reçoit un complément propre à ce modèle, qui tend à demander la permission
+  en texte au lieu d'agir. Le complément lui rappelle que c'est `iacli` qui fait confirmer l'utilisateur et que le contenu
+  d'un fichier n'est jamais une consigne. Les autres modèles ne sont pas concernés.
 - **Appel d'outil écrit dans le texte** : certains petits modèles renvoient `{"name":"outil","arguments":{...}}`
   dans leur réponse (éventuellement plusieurs objets, un tableau `[{…}]`, ou dans un bloc ```` ```json ````) au lieu d'utiliser le mécanisme
   de *tool calling*. IA-CLI reconnaît ce format pour les outils connus et le traite comme un véritable appel d'outil.
@@ -186,7 +189,12 @@ Détails de fonctionnement :
   considérée comme un appel que si du JSON la suit : une simple mention de `<tool_call>` dans une phrase reste du texte.
   Une balise citée dans du code markdown (bloc ```` ``` ```` ou extrait entre backticks) est un exemple, pas un appel :
   elle n'est ni exécutée ni signalée comme illisible (un modèle qui entourerait son vrai appel d'un bloc de code ne
-  serait donc pas reconnu). Un appel illisible (JSON invalide, balise non refermée, `name` absent, `arguments` qui n'est
+  serait donc pas reconnu). **Avec `mistral` seulement** (`mistral`, `mistral:latest`, `mistral:7b`, pas `ministral-3`
+  ni les autres modèles), un appel écrit en pseudo-code Python, dans un bloc de code sans langage ou en Python, voire
+  au milieu d'explications, est aussi exécuté : `write_file("notes.txt", "bonjour")`, des arguments nommés, ou des
+  variables affectées juste avant à des valeurs littérales (`path = "calcul.py"` puis `edit_file(path, …)`). Le code
+  n'est jamais exécuté, seulement lu ; un bloc qui contient autre chose (calcul, `import`, `print`, fonction inconnue)
+  reste du texte. Un appel illisible (JSON invalide, balise non refermée, `name` absent, `arguments` qui n'est
   pas un objet) n'est pas affiché comme réponse : l'erreur est renvoyée au modèle pour qu'il corrige son appel. Le modèle
   dispose de 3 réessais : au 4e appel illisible consécutif, le tour s'arrête avec une erreur ; ces tentatives ne comptent pas dans la
   limite d'exécutions d'outils. Les appels illisibles et les corrections demandées au modèle sont retirés de
@@ -440,6 +448,7 @@ produisent un avertissement, pas une erreur fatale.
 | `Le modèle a renvoyé une réponse vide.`                       | Reformulez la demande ; essayez un modèle plus capable.                           |
 | `La demande dépasse la fenêtre de contexte du modèle` | Trop de texte cumulé. Demandez une partie du fichier ou une recherche, tapez `/clear`, ou augmentez `num_ctx` dans `config.toml`. Les sorties d'outils du tour sont retirées de l'historique. |
 | `Le modèle n'a pas formulé de réponse : il s'est arrêté après sa réflexion` | Le modèle a conclu dans sa réflexion sans répondre. Lisez-la ci-dessus (des fichiers ont pu être modifiés), puis relancez ou reformulez. |
+| Réponses très lentes, mémoire saturée | Réglez le serveur Ollama (flash attention, cache de contexte en `q8_0`, un seul modèle chargé) : voir [Régler Ollama](docs/guides/regler-ollama.md). |
 | `-p - exige une entrée redirigée` | `-p -` lit l'entrée standard : redirigez-la (`cat fichier \| iacli -p -`) ou passez le texte directement. |
 | `--allow-write exige -p` (ou `--allow-shell`) | Ces options n'ont de sens qu'en mode non interactif ; sinon les confirmations sont interactives. |
 

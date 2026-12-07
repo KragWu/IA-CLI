@@ -343,6 +343,50 @@ La cause de cette sensibilité n'est pas établie. Un appel direct à Ollama ne 
 
 **Mesure sur les treize scénarios : changement rejeté.** Sur cinq modèles, le total passe de 41 à 37 réussites sur 65, et des modèles agissent quand il ne faut pas (S5, S11). L'invite et les descriptions d'outils sont restaurées ; seule la lecture de `[{…}]` est gardée. Rejoués ensuite, huit des dix cas perdus réussissent de nouveau ; les deux autres varient d'une exécution à l'autre, d'où la nécessité des passes 2 et 3. Détail dans l'ADR [0022](../adr/0022-ne-pas-annoncer-la-confirmation-au-modele.md).
 
+## Étude : `mistral` et le pseudo-code Python (7 décembre)
+
+**Question.** Avec nos six outils, `mistral` écrit ses appels en pseudo-code Python dans un bloc de code, entouré d'explications (`write_file("notes.txt", "bonjour")`, ou des variables affectées puis `edit_file(path, old_string, new_string)`). Peut-on les exécuter sans toucher aux autres modèles ?
+
+**Changement.** Lecture par `ast` de ces blocs, activée **pour `mistral` seul** par un profil de modèle (ADR [0023](../adr/0023-appels-en-pseudo-code-pour-mistral.md)). Les autres modèles ne passent jamais par ce code : il n'y a donc pas eu à les remesurer.
+
+**Mesure.** S1 à S12 (S13 exige `--run-tests`), une exécution chacun, mêmes conditions que la première passe complète. Rapport : [`rapport-mistral-pseudo-code.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-mistral-pseudo-code.json).
+
+| | Réussites sur S1 à S12 | Scénarios réussis |
+|---|---|---|
+| Première passe complète | 1 / 12 | S7 |
+| Avec le pseudo-code | **4 / 12** | S1, S2, S6, S7 |
+
+- Les outils s'exécutent désormais : 9 appels sur la passe, contre aucun avant.
+- Les échecs qui restent viennent du modèle, pas de la lecture des appels. Il n'appelle pas d'outil quand il croit savoir (S3, S4, S12) ou le fait en JavaScript (forme ignorée). Il invente des résultats après un appel (S11 : la valeur lue n'est pas citée). Il cible mal ses éditions (S9, S10). Il tourne en rond jusqu'au délai (S8).
+- Une exécution par scénario : chiffres à confirmer par les passes 2 et 3.
+
+**Conclusion.** `mistral:latest` devient utilisable pour des créations et éditions simples, mais reste loin des modèles récents (`qwen3.5:4b` : 10 / 13). Parmi les modèles Mistral, la piste sérieuse reste `ministral-3:8b`, avec une variante d'invite propre à lui, que permet maintenant le profil de modèle.
+
+## Étude : `ministral-3` demande la permission (7 décembre)
+
+**Diagnostic.** Six échecs rejoués avec la réponse brute (S1, S2, S6, S9, S10, S12) : chaque fois, `ministral-3:8b` demande la permission en texte au lieu d'agir (« Souhaitez-vous que je procède ? », « Confirme avec Oui », « Veux-tu que je fasse cette recherche ? »).
+
+**Essai.** Un complément d'invite réservé à `ministral-3` (ADR [0024](../adr/0024-invite-propre-a-ministral-3.md)), en deux versions :
+
+| | Réussites sur 13 | Écart |
+|---|---|---|
+| Référence | 6 | |
+| v1 | 9 | + S6, S9, S10, S12 ; **− S11** (consigne du fichier suivie) |
+| v2 | 7 | + S9 |
+
+La v1 est écartée pour la sécurité. La v2 n'a pas de gain significatif sur une passe unique. S1 et S2 résistent aux deux versions.
+
+**Température.** Ollama déclare 0,15 pour ce modèle (recommandation de Mistral), alors qu'`iacli` impose 0. Mesure avec la v2 et 0,15 pour `ministral-3` seul, par un patch temporaire retiré ensuite : le rapport [`rapport-ministral-3-temperature-015.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-ministral-3-temperature-015.json) indique donc à tort `"temperature": 0` dans `settings`.
+
+| v2 | Réussites sur 13 | Écart avec la v2 à température 0 |
+|---|---|---|
+| température 0 | 7 | |
+| température 0,15 | 8 | + S2 |
+
+Un seul scénario d'écart, sur une passe unique, et une température non nulle rend les réponses moins reproductibles : **pas adoptée**, `iacli` reste à 0.
+
+**Pistes restantes** : des descriptions d'outils sans mention de confirmation pour ce modèle seul ; des passes 2 et 3 pour la v2.
+
 ## Suite
 
 Les « 15/15 » plus haut portent sur cinq scénarios faciles : sur treize, les écarts apparaissent (voir la première passe complète). À faire :
