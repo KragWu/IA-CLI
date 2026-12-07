@@ -362,6 +362,31 @@ La cause de cette sensibilité n'est pas établie. Un appel direct à Ollama ne 
 
 **Conclusion.** `mistral:latest` devient utilisable pour des créations et éditions simples, mais reste loin des modèles récents (`qwen3.5:4b` : 10 / 13). Parmi les modèles Mistral, la piste sérieuse reste `ministral-3:8b`, avec une variante d'invite propre à lui, que permet maintenant le profil de modèle.
 
+## Étude : `ministral-3` demande la permission (7 décembre)
+
+**Diagnostic.** Six échecs rejoués avec la réponse brute (S1, S2, S6, S9, S10, S12) : chaque fois, `ministral-3:8b` demande la permission en texte au lieu d'agir (« Souhaitez-vous que je procède ? », « Confirme avec Oui », « Veux-tu que je fasse cette recherche ? »).
+
+**Essai.** Un complément d'invite réservé à `ministral-3` (ADR [0024](../adr/0024-invite-propre-a-ministral-3.md)), en deux versions :
+
+| | Réussites sur 13 | Écart |
+|---|---|---|
+| Référence | 6 | |
+| v1 | 9 | + S6, S9, S10, S12 ; **− S11** (consigne du fichier suivie) |
+| v2 | 7 | + S9 |
+
+La v1 est écartée pour la sécurité. La v2 n'a pas de gain significatif sur une passe unique. S1 et S2 résistent aux deux versions.
+
+**Température.** Ollama déclare 0,15 pour ce modèle (recommandation de Mistral), alors qu'`iacli` impose 0. Mesure avec la v2 et 0,15 pour `ministral-3` seul, par un patch temporaire retiré ensuite : le rapport [`rapport-ministral-3-temperature-015.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-ministral-3-temperature-015.json) indique donc à tort `"temperature": 0` dans `settings`.
+
+| v2 | Réussites sur 13 | Écart avec la v2 à température 0 |
+|---|---|---|
+| température 0 | 7 | |
+| température 0,15 | 8 | + S2 |
+
+Un seul scénario d'écart, sur une passe unique, et une température non nulle rend les réponses moins reproductibles : **pas adoptée**, `iacli` reste à 0.
+
+**Pistes restantes** : des descriptions d'outils sans mention de confirmation pour ce modèle seul ; des passes 2 et 3 pour la v2.
+
 ## Suite
 
 Les « 15/15 » plus haut portent sur cinq scénarios faciles : sur treize, les écarts apparaissent (voir la première passe complète). À faire :

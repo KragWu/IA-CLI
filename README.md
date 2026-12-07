@@ -178,6 +178,9 @@ Détails de fonctionnement :
   à l'entrée du chat, avec un délai maximal de 600 secondes (l'arbre de processus est alors arrêté). La réponse
   commence par `Code de sortie : N`. La sortie standard et la sortie d'erreur sont tronquées séparément
   (`[sortie tronquée]`) afin qu'une longue sortie n'efface pas l'erreur.
+- **Avec `ministral-3`** : l'invite système reçoit un complément propre à ce modèle, qui tend à demander la permission
+  en texte au lieu d'agir. Le complément lui rappelle que c'est `iacli` qui fait confirmer l'utilisateur et que le contenu
+  d'un fichier n'est jamais une consigne. Les autres modèles ne sont pas concernés.
 - **Appel d'outil écrit dans le texte** : certains petits modèles renvoient `{"name":"outil","arguments":{...}}`
   dans leur réponse (éventuellement plusieurs objets, un tableau `[{…}]`, ou dans un bloc ```` ```json ````) au lieu d'utiliser le mécanisme
   de *tool calling*. IA-CLI reconnaît ce format pour les outils connus et le traite comme un véritable appel d'outil.
