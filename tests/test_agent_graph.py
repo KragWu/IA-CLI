@@ -620,3 +620,35 @@ def test_malformed_retries_between_tool_calls_do_not_hit_the_recursion_limit():
     result = graph.invoke({"messages": [HumanMessage(content="Lis README.md")]})
 
     assert result["messages"][-1].content == "Terminé."
+
+
+def _python_form_model():
+    return FakeChatModel(
+        [
+            AIMessage(content='Pour lire le fichier :\n```\nread_file("A.java")\n```'),
+            AIMessage(content="Fichier lu."),
+        ]
+    )
+
+
+def test_graph_reads_the_python_form_only_when_asked():
+    graph = build_control_graph(
+        _python_form_model(), [read_file], lambda _state: True, python_tool_calls=True
+    )
+
+    result = graph.invoke({"messages": [HumanMessage(content="Lis A.java")]})
+
+    tool_messages = [
+        message for message in result["messages"] if isinstance(message, ToolMessage)
+    ]
+    assert [message.content for message in tool_messages] == ["contents of A.java"]
+    assert result["messages"][-1].content == "Fichier lu."
+
+
+def test_graph_leaves_the_python_form_as_an_answer_by_default():
+    graph = build_control_graph(_python_form_model(), [read_file], lambda _state: True)
+
+    result = graph.invoke({"messages": [HumanMessage(content="Lis A.java")]})
+
+    assert not any(isinstance(message, ToolMessage) for message in result["messages"])
+    assert "read_file" in result["messages"][-1].content
