@@ -173,7 +173,8 @@ def parse_tool_calls(
     text: str, tool_names: Collection[str]
 ) -> list[dict[str, Any]] | None:
     """Renvoie des tool calls si `text` ne contient que des objets JSON
-    `{"name": ..., "arguments": {...}}` désignant des outils connus, sinon None."""
+    `{"name": ..., "arguments": {...}}` désignant des outils connus, seuls ou dans un
+    tableau (la forme de mistral), sinon None."""
     decoder = json.JSONDecoder()
     position = 0
     payloads = []
@@ -185,9 +186,10 @@ def parse_tool_calls(
             payload, position = decoder.raw_decode(text, position)
         except json.JSONDecodeError:
             return None
-        if not isinstance(payload, dict):
+        items = payload if isinstance(payload, list) else [payload]
+        if not all(isinstance(item, dict) for item in items):
             return None
-        payloads.append(payload)
+        payloads.extend(items)
 
     if not payloads:
         return None
