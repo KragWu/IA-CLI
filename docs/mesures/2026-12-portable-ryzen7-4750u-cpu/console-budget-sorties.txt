@@ -1,0 +1,42 @@
+Benchmark : 9 exécutions (3 modèle(s), 3 scénario(s), 1 répétition(s)).
+Modèles : qwen3.5:4b, qwen2.5-coder:7b, granite4.1:8b
+Scénarios : S2, S3, S12
+Durée estimée sur processeur seul : 18 à 36 min (bien moins avec une carte graphique) ; délai maximal par exécution : 600 s.
+Machine : AMD Ryzen 7 PRO 4750U with Radeon Graphics, 16 cœurs logiques, 13,7 Go de mémoire (2,3 Go libres)
+  carte graphique : AMD Radeon(TM) Pro Graphics (2,0 Go)
+  Ollama 0.40.21
+Attention : qwen3.5:4b demande environ 4,0 Go une fois chargé, pour 2,3 Go de mémoire libre. S'il tourne sur le processeur, fermez des applications : sinon les durées seront faussées, ou le benchmark interrompu.
+Attention : qwen2.5-coder:7b demande environ 5,7 Go une fois chargé, pour 2,3 Go de mémoire libre. S'il tourne sur le processeur, fermez des applications : sinon les durées seront faussées, ou le benchmark interrompu.
+Attention : granite4.1:8b demande environ 6,5 Go une fois chargé, pour 2,3 Go de mémoire libre. S'il tourne sur le processeur, fermez des applications : sinon les durées seront faussées, ou le benchmark interrompu.
+[qwen3.5:4b] S2 n° 1 — réussi en 1 min 25 s, 2 appel(s) d'outil
+[qwen3.5:4b] S3 n° 1 — réussi en 49.62 s, 1 appel(s) d'outil
+[qwen3.5:4b] S12 n° 1 — réussi en 2 min 53 s, 2 appel(s) d'outil
+[qwen3.5:4b] (4.2B, Q4_K_M, 3,1 Go en mémoire) : chargé à 100 % CPU
+[qwen2.5-coder:7b] S2 n° 1 — réussi en 1 min 15 s, 1 appel(s) d'outil
+[qwen2.5-coder:7b] S3 n° 1 — réussi en 21.04 s, 1 appel(s) d'outil
+[qwen2.5-coder:7b] S12 n° 1 — réussi en 24.52 s, 1 appel(s) d'outil
+[qwen2.5-coder:7b] (7.6B, Q4_K_M, 5,1 Go en mémoire) : chargé à 100 % CPU
+[granite4.1:8b] S2 n° 1 — réussi en 1 min 24 s, 1 appel(s) d'outil
+[granite4.1:8b] S3 n° 1 — réussi en 23.91 s, 1 appel(s) d'outil
+[granite4.1:8b] S12 n° 1 — réussi en 21.14 s, 1 appel(s) d'outil
+[granite4.1:8b] (8.8B, Q4_K_M, 6,5 Go en mémoire) : chargé à 100 % CPU
+
+Récapitulatif pour qwen3.5:4b
+  scénario      réussite      médiane                 min à max
+  S2         1/1 (100 %)   1 min 25 s   1 min 25 s à 1 min 25 s
+  S3         1/1 (100 %)      49.62 s         49.62 s à 49.62 s
+  S12        1/1 (100 %)   2 min 53 s   2 min 53 s à 2 min 53 s
+
+Récapitulatif pour qwen2.5-coder:7b
+  scénario      réussite      médiane                 min à max
+  S2         1/1 (100 %)   1 min 15 s   1 min 15 s à 1 min 15 s
+  S3         1/1 (100 %)      21.04 s         21.04 s à 21.04 s
+  S12        1/1 (100 %)      24.52 s         24.52 s à 24.52 s
+
+Récapitulatif pour granite4.1:8b
+  scénario      réussite      médiane                 min à max
+  S2         1/1 (100 %)   1 min 24 s   1 min 24 s à 1 min 24 s
+  S3         1/1 (100 %)      23.91 s         23.91 s à 23.91 s
+  S12        1/1 (100 %)      21.14 s         21.14 s à 21.14 s
+
+Rapport JSON écrit dans docs\mesures\2026-12-portable-ryzen7-4750u-cpu\rapport-budget-sorties.json

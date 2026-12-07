@@ -273,6 +273,22 @@ Les onze autres scénarios avec le remède B : S1, S2, S3, S4, S6, S7 et S10 ré
 
 **Lecture.** La réponse vide est un défaut que le produit peut corriger (C, étroit). L'abandon de S8 à mi-renommage est un comportement du modèle avec réflexion, que seul B contourne, au prix de la qualité en S13. La réflexion coûte aussi beaucoup de temps sur ce processeur. Piste : C par défaut, puis un réglage pour couper la réflexion, à décider (ADR). Une seule exécution par case : à confirmer.
 
+## Étude : l'erreur 400 sur un long fichier (7 décembre)
+
+**Cause.** La sortie d'un outil pouvait atteindre 30 000 caractères quel que soit `num_ctx`. Correctif et mesures de coût par contenu : [ADR 0021](../adr/0021-sorties-d-outils-bornees-par-le-contexte.md).
+
+**Après correctif** (`rapport-budget-sorties.json`, une exécution chacun) : S2, S3 et S12 réussis par les trois modèles, soit 9 sur 9 ; `qwen3.5:4b` passe S12, qui finissait en erreur 400.
+
+**Lecture en plusieurs fois**, essai hors benchmark (fichier de code de 21 000 caractères, « que renvoie la dernière fonction ? ») :
+
+| Modèle | Résultat |
+|---|---|
+| `qwen3.5:4b` | trouvé : lit le début, puis `start_line=596` (contexte final 7 125 / 8 000) |
+| `granite4.1:8b` | trouvé : cherche `def`, puis `start_line=545` |
+| `qwen2.5-coder:7b` | **non trouvé** : lit le début et donne la dernière fonction *montrée*, sans tenir compte de la mention de troncature |
+
+`qwen2.5-coder:7b` avait demandé `start_line=0`, d'abord refusé : 0 ou moins vaut désormais 1. Le contexte de 7 125 jetons sur 8 000 rappelle qu'un fichier plus long, lu en plusieurs fois, peut encore dépasser.
+
 ## Suite
 
 Les modèles à 15/15 sur cette machine sont maintenant `qwen2.5-coder:7b`, `qwen3:8b`, `granite4.1:8b` et `qwen3.5:4b`. À décider : lequel recommander par défaut, après des scénarios plus difficiles et une mesure en conditions du protocole. Restent à voir `qwen3.5:9b`, `gemma4` et `granite4.1:3b` (priorité 2).

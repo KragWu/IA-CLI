@@ -153,7 +153,10 @@ def test_chat_handler_uses_configured_model_and_instructions(
     tools_factory = kwargs["tools_factory"]
     assert isinstance(tools_factory, partial)
     assert tools_factory.func is create_workspace_tools
-    assert tools_factory.keywords == {"default_newline": expected_newline}
+    assert tools_factory.keywords == {
+        "default_newline": expected_newline,
+        "output_tokens": 8192 // 2,
+    }
     assert kwargs["context_limit"] == 8192
     assert model_arguments == {
         "model": "coder:latest",

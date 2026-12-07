@@ -128,6 +128,8 @@ def handle_chat(args: argparse.Namespace) -> int | None:
     tools_factory = partial(
         create_workspace_tools,
         default_newline=resolve_newline(configuration.files.end_of_line, os.linesep),
+        # Une sortie d'outil ne prend pas plus de la moitié du contexte (ADR 0021).
+        output_tokens=num_ctx // 2,
     )
     workspace = Path.cwd().resolve()
     if prompt is not None:

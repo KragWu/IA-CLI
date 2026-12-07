@@ -162,7 +162,10 @@ Détails de fonctionnement :
   `\ Pas de retour à la ligne à la fin du fichier`, pour que l'ajout ou le retrait de ce retour soit visible.
 - **Limites de taille** : `read_file`, `search_files`, `write_file` et `edit_file` ignorent ou refusent les fichiers de plus de
   1 000 000 octets ; pour l'écriture, la taille mesurée est celle du fichier tel qu'il sera écrit (fins de ligne CRLF
-  comprises). Les sorties d'outils sont tronquées à 30 000 caractères. `list_files` s'arrête à 200 fichiers
+  comprises). Chaque sortie d'outil est coupée à 30 000 caractères, et
+  à **la moitié de la fenêtre de contexte** (`num_ctx`) selon une estimation : à 8 000, environ 7 000 caractères d'un
+  journal ou 12 000 de code. `read_file` indique alors les lignes montrées et le modèle lit la suite avec
+  `start_line`. `list_files` s'arrête à 200 fichiers
   (`[liste limitée à 200 fichiers]`) et `search_files` à 100 correspondances
   (`[résultats limités à 100 correspondances]`) : ce sont des indications de troncature, pas des erreurs.
   `search_files` signale aussi le nombre de fichiers ignorés car trop volumineux ou non UTF-8.
@@ -435,6 +438,7 @@ produisent un avertissement, pas une erreur fatale.
 | `Erreur : <urlopen error …>` (chat) ou `Ollama n'est pas accessible` (init) | Démarrez Ollama et vérifiez `base_url` dans `config.toml`. |
 | `Limite de 25 exécutions d'outils atteinte.`                  | Le modèle boucle sur ses outils : reformulez ou précisez la demande.              |
 | `Le modèle a renvoyé une réponse vide.`                       | Reformulez la demande ; essayez un modèle plus capable.                           |
+| `La demande dépasse la fenêtre de contexte du modèle` | Trop de texte cumulé. Demandez une partie du fichier ou une recherche, tapez `/clear`, ou augmentez `num_ctx` dans `config.toml`. Les sorties d'outils du tour sont retirées de l'historique. |
 | `Le modèle n'a pas formulé de réponse : il s'est arrêté après sa réflexion` | Le modèle a conclu dans sa réflexion sans répondre. Lisez-la ci-dessus (des fichiers ont pu être modifiés), puis relancez ou reformulez. |
 | `-p - exige une entrée redirigée` | `-p -` lit l'entrée standard : redirigez-la (`cat fichier \| iacli -p -`) ou passez le texte directement. |
 | `--allow-write exige -p` (ou `--allow-shell`) | Ces options n'ont de sens qu'en mode non interactif ; sinon les confirmations sont interactives. |
