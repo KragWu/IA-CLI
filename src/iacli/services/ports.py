@@ -114,6 +114,15 @@ class ChatPresenter(Protocol):
 
     def show_response(self, response: str) -> None: ...
 
+    def show_thinking(self, text: str) -> None:
+        """Morceau de la réflexion d'un modèle « thinking », au fil de sa génération
+        (ADR 0020). Ce n'est pas la réponse."""
+        ...
+
+    def end_thinking(self) -> None:
+        """Ferme le bloc de réflexion en cours."""
+        ...
+
     def show_error(self, message: str) -> None: ...
 
     def show_notice(self, message: str) -> None:

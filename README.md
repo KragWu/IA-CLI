@@ -203,9 +203,13 @@ Détails de fonctionnement :
   Le rendu tient compte de la largeur du terminal et aligne les lignes suivantes sous le préfixe `iacli>`.
   Les diffs proposés avant une écriture sont colorés de la même façon (lignes ajoutées et supprimées).
 - Un indicateur animé avec la durée écoulée (uniquement dans un terminal interactif ; sur `stderr`), le nom des outils
-  appelés et la réception de leurs résultats. L'affichage montre l'avancement sans révéler le raisonnement interne
-  détaillé du modèle. Quand un appel d'outil illisible est renvoyé au modèle, l'indicateur affiche
+  appelés et la réception de leurs résultats. Quand un appel d'outil illisible est renvoyé au modèle, l'indicateur affiche
   `Appel d'outil illisible ; l'agent réessaie`.
+- Avec un modèle **qui sait réfléchir** (Ollama lui annonce la capacité `thinking`, comme `qwen3.5` ou `qwen3` ;
+  voir `ollama show <modèle>`), sa **réflexion s'écrit en direct**, précédée de `réflexion>`. Ce n'est pas la
+  réponse : elle peut hésiter ou se tromper. Elle n'est pas conservée dans l'historique. En `--tui`, ses dernières
+  lignes défilent au-dessus de la saisie, puis le bloc entier reste en grisé dans le journal. Les autres modèles ne
+  sont pas interrogés sur leur réflexion et s'affichent comme avant.
 - Après chaque tour, le temps de chaque appel au modèle et de chaque outil, puis le temps total (qui inclut le temps
   passé à confirmer une action). Les durées sont affichées en ms, s, min ou h selon leur valeur.
 - Quand Ollama renvoie le nombre de tokens consommés, l'occupation de la fenêtre de contexte, calculée sur le dernier
@@ -262,7 +266,7 @@ Chaque action acceptée est écrite **en entier** sur la sortie d'erreur (le dif
 - `--output-format json` remplace la réponse par **un seul objet JSON** sur la sortie standard (la sortie d'erreur ne change pas), pour un script ou le benchmark :
 
   ```json
-  {"iacli": "0.1.0", "model": "qwen3:8b", "response": "…", "exit_code": 0,
+  {"iacli": "0.1.0", "model": "qwen3:8b", "response": "…", "thinking": "…", "exit_code": 0,
    "total_seconds": 75.1, "model_seconds": [40.45, 34.56],
    "tool_calls": [{"name": "write_file", "arguments": {"path": "notes.txt", "content": "…"},
                    "seconds": 0.002, "accepted": true}],
@@ -270,7 +274,7 @@ Chaque action acceptée est écrite **en entier** sur la sortie d'erreur (le dif
    "error": null, "cancelled": false}
   ```
 
-  `null` signifie « non mesuré » (par exemple `context` quand Ollama ne renvoie rien). Les valeurs d'arguments de plus de 200 caractères sont tronquées ; `accepted` vaut `false` pour une action refusée faute de `--allow-*`. Le JSON est en ASCII (le reste est échappé) : la réponse y est intacte, caractères de contrôle compris, à neutraliser avant de l'afficher. Le code de sortie du processus est aussi dans `exit_code`.
+  `thinking` est la réflexion du modèle (ses 4 000 derniers caractères), distincte de `response` ; `null` sans réflexion. En mode texte comme JSON, elle est aussi écrite au fil de l'eau sur la sortie d'erreur. `null` signifie « non mesuré » (par exemple `context` quand Ollama ne renvoie rien). Les valeurs d'arguments de plus de 200 caractères sont tronquées ; `accepted` vaut `false` pour une action refusée faute de `--allow-*`. Le JSON est en ASCII (le reste est échappé) : la réponse y est intacte, caractères de contrôle compris, à neutraliser avant de l'afficher. Le code de sortie du processus est aussi dans `exit_code`.
 - Il n'y a pas de délai maximal intégré : l'annulation est coopérative et ne coupe pas un appel au modèle en cours. Pour borner la durée, utilisez l'extérieur, par exemple `timeout 300 iacli -p "…"`. Sur un processeur sans carte graphique, un tour peut durer plusieurs minutes.
 - `-p` n'est pas accepté avec `--tui` ni avec `iacli init`.
 
@@ -431,6 +435,7 @@ produisent un avertissement, pas une erreur fatale.
 | `Erreur : <urlopen error …>` (chat) ou `Ollama n'est pas accessible` (init) | Démarrez Ollama et vérifiez `base_url` dans `config.toml`. |
 | `Limite de 25 exécutions d'outils atteinte.`                  | Le modèle boucle sur ses outils : reformulez ou précisez la demande.              |
 | `Le modèle a renvoyé une réponse vide.`                       | Reformulez la demande ; essayez un modèle plus capable.                           |
+| `Le modèle n'a pas formulé de réponse : il s'est arrêté après sa réflexion` | Le modèle a conclu dans sa réflexion sans répondre. Lisez-la ci-dessus (des fichiers ont pu être modifiés), puis relancez ou reformulez. |
 | `-p - exige une entrée redirigée` | `-p -` lit l'entrée standard : redirigez-la (`cat fichier \| iacli -p -`) ou passez le texte directement. |
 | `--allow-write exige -p` (ou `--allow-shell`) | Ces options n'ont de sens qu'en mode non interactif ; sinon les confirmations sont interactives. |
 

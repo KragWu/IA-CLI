@@ -81,6 +81,8 @@ class ChatSession:
             on_agent_timing=lambda elapsed: presenter.show_action_timing(
                 "modèle", elapsed
             ),
+            on_thinking=presenter.show_thinking,
+            on_thinking_end=presenter.end_thinking,
         )
         # Historique de la conversation conservé en mémoire pour toute la session ; la session ne
         # l'écrit jamais sur disque. (Seule la saisie de l'utilisateur peut l'être, par l'adapter
