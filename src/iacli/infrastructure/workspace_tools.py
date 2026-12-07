@@ -23,6 +23,8 @@ from typing import Any, ParamSpec
 
 from langchain_core.tools import BaseTool, tool
 
+from iacli.domain.context import fitting_length
+
 # Dossiers jamais parcourus par la liste, la recherche et la résolution d'un nom de fichier.
 IGNORED_DIRECTORIES = {
     ".git",
@@ -89,12 +91,70 @@ def _truncate(text: str, budget: int) -> str:
     )
 
 
-def _format_shell_result(header: str, stdout: str, stderr: str) -> str:
+def _bounded_lines(text: str, max_tokens: int | None, hint: str) -> str:
+    """`text` coupé après une ligne entière s'il dépasse les limites d'une sortie d'outil ;
+    `hint` dit alors au modèle quoi faire."""
+    length = fitting_length(
+        text, max_tokens=max_tokens, max_chars=MAX_TOOL_OUTPUT_CHARS
+    )
+    if length == len(text):
+        return text
+    end = text.rfind("\n", 0, length)
+    return f"{text[: end if end > 0 else length]}\n[{hint}]"
+
+
+def _read_part(content: str, start_line: int, max_tokens: int | None) -> str:
+    """Contenu à partir de `start_line`, aussi loin que les limites le permettent, suivi
+    s'il est coupé de la façon de lire la suite."""
+    lines = content.split("\n")
+    if lines[-1] == "":
+        lines.pop()
+    total = len(lines)
+    # 0 ou moins : le modèle veut le début.
+    start_line = max(start_line, 1)
+    if start_line > max(total, 1):
+        raise ValueError(
+            f"start_line = {start_line} dépasse la fin du fichier ({total} lignes)."
+        )
+    text = content[sum(len(line) + 1 for line in lines[: start_line - 1]) :]
+    length = fitting_length(
+        text, max_tokens=max_tokens, max_chars=MAX_TOOL_OUTPUT_CHARS
+    )
+    if length == len(text):
+        return text
+    find = "pour trouver un texte précis, utilisez search_files"
+    end = text.rfind("\n", 0, length) + 1
+    if end == 0:
+        following = (
+            f" Suite : read_file avec start_line={start_line + 1} ;"
+            if start_line < total
+            else ""
+        )
+        return (
+            f"{text[:length]}\n[contenu tronqué : ligne {start_line} coupée."
+            f"{following} {find}]"
+        )
+    shown = text[:end]
+    last = start_line + shown.count("\n") - 1
+    return (
+        f"{shown}[contenu tronqué : lignes {start_line} à {last} sur {total}. "
+        f"Suite : read_file avec start_line={last + 1} ; {find}]"
+    )
+
+
+def _format_shell_result(
+    header: str, stdout: str, stderr: str, max_tokens: int | None = None
+) -> str:
     """Assemble en-tête, stdout et stderr dans la limite des sorties d'outils.
 
     Chaque flux est tronqué séparément (début conservé, marqueur ajouté) : une sortie
     standard volumineuse ne doit pas faire disparaître l'erreur écrite sur stderr."""
-    budget = MAX_TOOL_OUTPUT_CHARS - len(header)
+    limit = fitting_length(
+        header + stdout + stderr,
+        max_tokens=max_tokens,
+        max_chars=MAX_TOOL_OUTPUT_CHARS,
+    )
+    budget = limit - len(header)
     stdout_budget = max(budget // 2, budget - len(stderr))
     stdout_part = _truncate(stdout, stdout_budget)
     stderr_part = _truncate(stderr, budget - len(stdout_part))
@@ -282,6 +342,7 @@ def create_workspace_tools(
     default_newline: str = "\n",
     write_refusal: str = "Modification refusée par l'utilisateur",
     shell_refusal: str = "Exécution de la commande refusée par l'utilisateur.",
+    output_tokens: int | None = None,
 ) -> list[BaseTool]:
     """Crée les six outils (`read_file`, `list_files`, `search_files`, `write_file`,
     `edit_file`, `run_shell`).
@@ -298,6 +359,9 @@ def create_workspace_tools(
     modèle quand une écriture ou une commande est refusée. Par défaut, c'est l'utilisateur
     qui a refusé ; le mode non interactif en donne la vraie cause, sinon le modèle
     l'invente (« le fichier existe déjà »).
+
+    `output_tokens` borne le coût estimé de chaque sortie d'outil dans la fenêtre de
+    contexte (ADR 0021) ; None : seule la limite en caractères s'applique.
     """
     if default_newline not in ("\n", "\r\n"):
         raise ValueError(
@@ -356,8 +420,9 @@ def create_workspace_tools(
 
     @tool
     @measure_action("read_file")
-    def read_file(path: str) -> str:
-        """Lire le contenu d'un fichier texte (UTF-8) du projet."""
+    def read_file(path: str, start_line: int = 1) -> str:
+        """Lire le contenu d'un fichier texte (UTF-8) du projet. Un long fichier est coupé :
+        relire avec start_line (numéro de la première ligne voulue) pour avoir la suite."""
         file_path = resolve_path(path)
         if file_path.is_dir():
             raise IsADirectoryError(
@@ -396,9 +461,7 @@ def create_workspace_tools(
             raise ValueError(
                 f"Le fichier n'est pas un texte encodé en UTF-8 : {path}"
             ) from error
-        if len(content) > MAX_TOOL_OUTPUT_CHARS:
-            return notice + content[:MAX_TOOL_OUTPUT_CHARS] + "\n[contenu tronqué]"
-        return notice + content
+        return notice + _read_part(content, start_line, output_tokens)
 
     @tool
     @measure_action("list_files")
@@ -414,7 +477,13 @@ def create_workspace_tools(
             if len(results) >= 200:
                 results.append("[liste limitée à 200 fichiers]")
                 break
-        return "\n".join(results) if results else "Aucun fichier trouvé."
+        if not results:
+            return "Aucun fichier trouvé."
+        return _bounded_lines(
+            "\n".join(results),
+            output_tokens,
+            "liste tronquée : listez un sous-dossier",
+        )
 
     @tool
     @measure_action("search_files")
@@ -458,7 +527,13 @@ def create_workspace_tools(
                 f"[fichiers ignorés : {skipped_large} trop volumineux, "
                 f"{skipped_binary} non UTF-8]"
             )
-        return "\n".join(matches) if matches else "Aucune correspondance."
+        if not matches:
+            return "Aucune correspondance."
+        return _bounded_lines(
+            "\n".join(matches),
+            output_tokens,
+            "résultats tronqués : précisez la recherche",
+        )
 
     def check_content_size(path: str, content: str) -> None:
         """`ValueError` si `content` dépasse la taille maximale d'un fichier écrit."""
@@ -630,6 +705,7 @@ def create_workspace_tools(
                 f"Commande interrompue après {MAX_TIME_FOR_SUBPROCESS} secondes.\n",
                 _decode_output(stdout or b""),
                 _decode_output(stderr or b""),
+                output_tokens,
             )
         except KeyboardInterrupt:
             # Ctrl+C annule le tour : ne pas laisser la commande tourner en arrière-plan.
@@ -639,6 +715,7 @@ def create_workspace_tools(
             f"Code de sortie : {process.returncode}\n",
             _decode_output(stdout),
             _decode_output(stderr),
+            output_tokens,
         )
 
     return [

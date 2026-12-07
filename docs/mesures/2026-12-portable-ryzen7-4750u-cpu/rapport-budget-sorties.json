@@ -1,0 +1,268 @@
+{
+  "iacli": "0.1.0",
+  "ollama": "0.40.21",
+  "date": "2026-12-07T09:59:27",
+  "complete": true,
+  "machine": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "processor": "AMD Ryzen 7 PRO 4750U with Radeon Graphics",
+    "cpu_count": 16,
+    "memory_bytes": 14738444288,
+    "available_memory_bytes": 2417709056,
+    "gpus": [
+      {
+        "name": "AMD Radeon(TM) Pro Graphics",
+        "memory_bytes": 2147483648
+      }
+    ],
+    "gpu_detection": "windows",
+    "python": "3.14.5"
+  },
+  "settings": {
+    "num_ctx": 8000,
+    "temperature": 0
+  },
+  "repeat": 1,
+  "timeout_seconds": 600.0,
+  "models": [
+    {
+      "model": "qwen3.5:4b",
+      "details": {
+        "parameter_size": "4.2B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 3376404232,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S2",
+          "title": "édition ciblée",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 85.12006770001608,
+          "min_seconds": 85.12006770001608,
+          "max_seconds": 85.12006770001608,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 85.12006770001608,
+              "detail": "",
+              "tool_calls": 2,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S3",
+          "title": "lecture d'un fichier",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 49.61773689999245,
+          "min_seconds": 49.61773689999245,
+          "max_seconds": 49.61773689999245,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 49.61773689999245,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S12",
+          "title": "erreur dans un long journal",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 172.61674409999978,
+          "min_seconds": 172.61674409999978,
+          "max_seconds": 172.61674409999978,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 172.61674409999978,
+              "detail": "",
+              "tool_calls": 2,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "qwen2.5-coder:7b",
+      "details": {
+        "parameter_size": "7.6B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 5470494392,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S2",
+          "title": "édition ciblée",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 74.98794120000093,
+          "min_seconds": 74.98794120000093,
+          "max_seconds": 74.98794120000093,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 74.98794120000093,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S3",
+          "title": "lecture d'un fichier",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 21.039373300009174,
+          "min_seconds": 21.039373300009174,
+          "max_seconds": 21.039373300009174,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 21.039373300009174,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S12",
+          "title": "erreur dans un long journal",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 24.519922300009057,
+          "min_seconds": 24.519922300009057,
+          "max_seconds": 24.519922300009057,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 24.519922300009057,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "granite4.1:8b",
+      "details": {
+        "parameter_size": "8.8B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 6944918076,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S2",
+          "title": "édition ciblée",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 84.02178439998534,
+          "min_seconds": 84.02178439998534,
+          "max_seconds": 84.02178439998534,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 84.02178439998534,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S3",
+          "title": "lecture d'un fichier",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 23.90855510000256,
+          "min_seconds": 23.90855510000256,
+          "max_seconds": 23.90855510000256,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 23.90855510000256,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S12",
+          "title": "erreur dans un long journal",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 21.143618300004164,
+          "min_seconds": 21.143618300004164,
+          "max_seconds": 21.143618300004164,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 21.143618300004164,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
