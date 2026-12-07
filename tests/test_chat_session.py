@@ -315,3 +315,40 @@ def test_cancel_tells_whether_it_took_effect(tmp_path):
     session.handle("bonjour")
 
     assert results == [True]
+
+
+def _python_form_session(tmp_path, model_name):
+    (tmp_path / "a.txt").write_text("contenu", encoding="utf-8")
+    model = FakeChatModel(
+        [
+            AIMessage(content='Voici :\n```\nread_file("a.txt")\n```'),
+            AIMessage(content="Lu."),
+        ]
+    )
+    presenter = CliChatPresenter(input_fn=_no_prompt, output_fn=lambda _line: None)
+    session = ChatSession(
+        model,
+        tmp_path,
+        "",
+        model_name,
+        presenter=presenter,
+        tools_factory=create_workspace_tools,
+    )
+    return session, model
+
+
+def test_a_mistral_session_runs_the_tool_written_as_python(tmp_path):
+    session, model = _python_form_session(tmp_path, "mistral:latest")
+
+    session.handle("Lis a.txt")
+
+    assert len(model.calls) == 2
+    assert "contenu" in str(model.calls[1][-1].content)
+
+
+def test_other_sessions_keep_the_python_form_as_an_answer(tmp_path):
+    session, model = _python_form_session(tmp_path, "qwen3:8b")
+
+    session.handle("Lis a.txt")
+
+    assert len(model.calls) == 1

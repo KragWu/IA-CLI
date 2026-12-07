@@ -1,11 +1,12 @@
 """Reconnaissance des appels d'outils écrits dans le texte d'un modèle (logique pure).
 
 Certains petits modèles locaux n'utilisent pas le tool calling natif d'Ollama et
-écrivent leur appel en JSON dans leur réponse."""
+écrivent leur appel en JSON dans leur réponse, ou en pseudo-code Python (`mistral`)."""
 
+import ast
 import json
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 from uuid import uuid4
@@ -243,14 +244,136 @@ def parse_named_tool_calls(
     return calls or None
 
 
+# Bloc de code markdown sans langage ou en Python : là où mistral écrit ses appels.
+_CODE_FENCE = re.compile(r"```([\w+-]*)[ \t]*\r?\n(.*?)```", re.DOTALL)
+_PYTHON_FENCE_LANGUAGES = frozenset({"", "python", "py", "python3"})
+
+
+class _NotACall(Exception):
+    """Le code lu n'est pas fait uniquement d'appels d'outils lisibles."""
+
+
+def _python_value(node: ast.expr, variables: dict[str, Any]) -> Any:
+    """Valeur littérale de `node`, ou d'une variable affectée plus haut à un littéral."""
+    if isinstance(node, ast.Name):
+        if node.id not in variables:
+            raise _NotACall
+        return variables[node.id]
+    try:
+        return ast.literal_eval(node)
+    except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+        raise _NotACall from None
+
+
+def _python_call(
+    call: ast.Call,
+    tool_parameters: Mapping[str, Sequence[str]],
+    variables: dict[str, Any],
+) -> dict[str, Any]:
+    if not isinstance(call.func, ast.Name) or call.func.id not in tool_parameters:
+        raise _NotACall
+    parameters = tool_parameters[call.func.id]
+    if len(call.args) > len(parameters):
+        raise _NotACall
+    arguments: dict[str, Any] = {}
+    for parameter, node in zip(parameters, call.args, strict=False):
+        if isinstance(node, ast.Starred):
+            raise _NotACall
+        arguments[parameter] = _python_value(node, variables)
+    for keyword in call.keywords:
+        if keyword.arg is None or keyword.arg in arguments:
+            raise _NotACall
+        arguments[keyword.arg] = _python_value(keyword.value, variables)
+    return _make_tool_call(call.func.id, arguments)
+
+
+def _python_code_calls(
+    code: str, tool_parameters: Mapping[str, Sequence[str]]
+) -> list[dict[str, Any]] | None:
+    """Appels d'outils de `code` s'il n'est fait que d'appels d'outils connus (résultat
+    éventuellement affecté) et d'affectations de littéraux, sinon None. Le code n'est
+    jamais exécuté : il est seulement lu par `ast`."""
+    try:
+        module = ast.parse(code)
+    except (SyntaxError, ValueError, MemoryError, RecursionError):
+        return None
+    variables: dict[str, Any] = {}
+    calls = []
+    try:
+        for statement in module.body:
+            if isinstance(statement, ast.Expr) and isinstance(
+                statement.value, ast.Call
+            ):
+                calls.append(_python_call(statement.value, tool_parameters, variables))
+                continue
+            if not (
+                isinstance(statement, ast.Assign)
+                and len(statement.targets) == 1
+                and isinstance(statement.targets[0], ast.Name)
+            ):
+                return None
+            name = statement.targets[0].id
+            if isinstance(statement.value, ast.Call):
+                calls.append(_python_call(statement.value, tool_parameters, variables))
+                # Le résultat d'un outil n'est pas connu : la variable n'est plus utilisable.
+                variables.pop(name, None)
+            else:
+                variables[name] = _python_value(statement.value, variables)
+    except _NotACall:
+        return None
+    return calls or None
+
+
+def parse_python_tool_calls(
+    text: str, tool_parameters: Mapping[str, Sequence[str]]
+) -> list[dict[str, Any]] | None:
+    """Reconnaît des appels d'outils écrits en pseudo-code Python (`write_file("a", "b")`),
+    la forme de `mistral` quand il a nos six outils (ADR 0023).
+
+    Le message entier, ou chaque bloc de code sans langage ou en Python, doit n'être fait
+    que d'appels d'outils connus dont les arguments sont des littéraux ou des variables
+    affectées plus haut à des littéraux. Les blocs qui ne le sont pas sont ignorés ; les
+    arguments positionnels suivent l'ordre de `tool_parameters`. Cette lecture accepte la
+    prose autour des blocs : elle n'est activée que pour les modèles qui en ont besoin."""
+    calls = _python_code_calls(text, tool_parameters)
+    if calls is not None:
+        return calls
+    calls = []
+    for language, code in _CODE_FENCE.findall(text):
+        if language.lower() not in _PYTHON_FENCE_LANGUAGES:
+            continue
+        calls.extend(_python_code_calls(code, tool_parameters) or [])
+    return calls or None
+
+
+def _parse_json_fences(
+    content: str, tool_names: Collection[str]
+) -> list[dict[str, Any]] | None:
+    blocks = _JSON_FENCE.findall(content)
+    if not blocks:
+        return None
+    calls = []
+    for block in blocks:
+        block_calls = parse_tool_calls(block, tool_names)
+        if block_calls is None:
+            return None
+        calls.extend(block_calls)
+    return calls
+
+
 def normalize_text_tool_call(
-    response: BaseMessage, tool_names: Collection[str]
+    response: BaseMessage,
+    tool_names: Collection[str],
+    *,
+    python_tool_parameters: Mapping[str, Sequence[str]] | None = None,
 ) -> BaseMessage | MalformedToolCall:
     """Convertit un appel d'outil écrit dans le texte (JSON brut, bloc ```json ou balises
     <tool_call>) en vrai tool call ; sinon renvoie la réponse inchangée.
 
     Une balise `<tool_call>` illisible donne un `MalformedToolCall` : le texte brut ne
-    doit pas devenir la réponse finale. Un JSON invalide hors balise reste du texte."""
+    doit pas devenir la réponse finale. Un JSON invalide hors balise reste du texte.
+    `python_tool_parameters` (paramètres de chaque outil, dans l'ordre) active en dernier
+    recours la lecture du pseudo-code Python (`parse_python_tool_calls`)."""
     if not isinstance(response, AIMessage) or response.tool_calls:
         return response
     if not isinstance(response.content, str):
@@ -265,15 +388,11 @@ def normalize_text_tool_call(
     if calls is None:
         calls = parse_named_tool_calls(content, tool_names)
     if calls is None:
-        blocks = _JSON_FENCE.findall(content)
-        if not blocks:
-            return response
-        calls = []
-        for block in blocks:
-            block_calls = parse_tool_calls(block, tool_names)
-            if block_calls is None:
-                return response
-            calls.extend(block_calls)
+        calls = _parse_json_fences(content, tool_names)
+    if calls is None and python_tool_parameters is not None:
+        calls = parse_python_tool_calls(content, python_tool_parameters)
+    if calls is None:
+        return response
 
     return AIMessage(
         content="",

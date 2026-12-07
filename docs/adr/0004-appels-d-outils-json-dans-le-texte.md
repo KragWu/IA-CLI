@@ -40,6 +40,10 @@ Le scénario S4 du benchmark a montré que `qwen2.5-coder:7b` répond, sans appe
 
 `mistral` écrit parfois `[{"name": …, "arguments": …}]`, son format natif sans le jeton qui le ferait reconnaître par Ollama. `parse_tool_calls` accepte les objets dans un tableau, avec les mêmes garde-fous : outils connus seulement, et rien d'autre dans le message.
 
+### Complément du 7 décembre 2026 : le pseudo-code de `mistral`
+
+L'appel au milieu de prose reste écarté pour tous les modèles. Seul `mistral` y fait exception, par un profil de modèle : voir l'ADR [0023](0023-appels-en-pseudo-code-pour-mistral.md).
+
 ## Alternatives écartées
 
 - Expressions régulières : fragiles sur les JSON imbriqués et le markdown dans les arguments (le ticket #21 les évoquait ; l'implémentation a choisi `raw_decode`).

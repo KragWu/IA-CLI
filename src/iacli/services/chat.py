@@ -15,6 +15,7 @@ from langchain_core.messages import (
 )
 
 from iacli.domain.commands import COMMANDS, InputKind, SlashCommand, parse_input
+from iacli.domain.model_profiles import writes_python_tool_calls
 from iacli.domain.status import format_tokens
 from iacli.services.agent_graph import AgentState, build_control_graph
 from iacli.services.ports import ChatPresenter, ConsolePresenter, ToolsFactory
@@ -87,6 +88,7 @@ class ChatSession:
             ),
             on_thinking=presenter.show_thinking,
             on_thinking_end=presenter.end_thinking,
+            python_tool_calls=writes_python_tool_calls(model_name),
         )
         # Historique de la conversation conservé en mémoire pour toute la session ; la session ne
         # l'écrit jamais sur disque. (Seule la saisie de l'utilisateur peut l'être, par l'adapter
