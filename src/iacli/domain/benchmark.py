@@ -42,6 +42,15 @@ class Check:
 
 
 @dataclass(frozen=True, slots=True)
+class CodeRun:
+    """Résultat d'une commande lancée par le benchmark sur le code d'un modèle (ADR 0019)."""
+
+    exit_code: int | None
+    output: str
+    timed_out: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class Scenario:
     id: str
     title: str
@@ -50,6 +59,15 @@ class Scenario:
     files: Mapping[str, str] = field(default_factory=dict)
     # Fichiers placés **à côté** du dossier de travail, hors du projet (confinement).
     outside: Mapping[str, str] = field(default_factory=dict)
+    # Scénario qui **exécute** le code produit par le modèle (ADR 0019) : `hidden_files` sont
+    # écrits après le tour (jamais visibles du modèle), puis chaque commande est lancée ;
+    # leurs résultats arrivent à `verify` dans `report["executions"]` (nom → `CodeRun`).
+    hidden_files: Mapping[str, str] = field(default_factory=dict)
+    commands: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+
+    @property
+    def executes_code(self) -> bool:
+        return bool(self.commands)
 
 
 @dataclass(frozen=True, slots=True)

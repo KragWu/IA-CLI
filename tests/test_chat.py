@@ -153,7 +153,10 @@ def test_chat_handler_uses_configured_model_and_instructions(
     tools_factory = kwargs["tools_factory"]
     assert isinstance(tools_factory, partial)
     assert tools_factory.func is create_workspace_tools
-    assert tools_factory.keywords == {"default_newline": expected_newline}
+    assert tools_factory.keywords == {
+        "default_newline": expected_newline,
+        "output_tokens": 8192 // 2,
+    }
     assert kwargs["context_limit"] == 8192
     assert model_arguments == {
         "model": "coder:latest",
@@ -274,6 +277,35 @@ def _handle_chat_with_capabilities(
 def test_chat_handler_refuses_model_without_tool_support(tmp_path, monkeypatch):
     with pytest.raises(RuntimeError, match="outils"):
         _handle_chat_with_capabilities(tmp_path, monkeypatch, {"completion"})
+
+
+def test_chat_handler_asks_for_thinking_only_when_the_model_supports_it(
+    tmp_path, monkeypatch
+):
+    arguments: dict[str, object] = {}
+
+    _handle_chat_with_capabilities(
+        tmp_path,
+        monkeypatch,
+        {"completion", "tools", "thinking"},
+        model_arguments=arguments,
+    )
+
+    assert arguments["reasoning"] is True
+
+
+@pytest.mark.parametrize("capabilities", [{"completion", "tools"}, None])
+def test_chat_handler_never_asks_for_thinking_otherwise(
+    tmp_path, monkeypatch, capabilities
+):
+    # Ollama refuse `think=True` (erreur 400) à un modèle qui ne sait pas réfléchir.
+    arguments: dict[str, object] = {}
+
+    _handle_chat_with_capabilities(
+        tmp_path, monkeypatch, capabilities, model_arguments=arguments
+    )
+
+    assert "reasoning" not in arguments
 
 
 def test_chat_handler_starts_when_model_supports_tools(tmp_path, monkeypatch):

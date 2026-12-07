@@ -1,6 +1,8 @@
 # Portable AMD Ryzen 7 PRO 4750U, processeur seul
 
-**En une phrase** : sur ce portable sans carte graphique utilisée, `qwen2.5-coder:7b` réussit tous les scénarios, en **20 secondes environ** par demande, contre **1 min 40** pour `qwen3:8b`, qui les réussit aussi. `mistral` n'est pas utilisable avec `iacli`.
+**En une phrase** : sur ce portable sans carte graphique utilisée, comptez **de 30 secondes à 3 minutes** par demande selon le modèle ; `mistral` n'est pas utilisable avec `iacli`. Le modèle à conseiller **n'est pas arrêté**.
+
+> **À savoir avant de lire.** Les sections 1 à 4 décrivent la mesure du 5 décembre, sur **cinq scénarios** courts. Sur les **treize** scénarios actuels, les modèles qui réussissaient tout ne se valent plus : voir la [section 5](#5-recommandation-pour-ce-type-de-machine).
 
 - **Date de la mesure** : 2026-12-05, en deux lancements (13 h 43 et 14 h 28)
 - **Version d'`iacli`** : 0.1.0 (commit `093bba3`)
@@ -75,14 +77,30 @@ Ses trois réussites sont S7, la question qui ne demande aucun outil. Le témoin
 
 ## 5. Recommandation pour ce type de machine
 
-**`qwen2.5-coder:7b`**, et pas `mistral` (3/15 : il n'agit sur aucun fichier). Face à `qwen3:8b`, à réussite égale sur ces scénarios (15/15), il répond beaucoup plus vite et occupe environ 1 Go de moins, ce qui compte sur 13,7 Go. C'est déjà le modèle proposé par défaut dans la configuration créée par `iacli`.
+**Provisoire** : `qwen3.5:4b` si la fiabilité passe d'abord, `granite4.1:8b` si l'on veut des réponses plus rapides. Éviter `mistral`.
 
-Ce qui changerait la recommandation : des tâches plus difficiles que ces scénarios, où `qwen3:8b` pourrait prendre l'avantage (non mesuré) ; une carte graphique utilisée par Ollama, qui changerait l'écart de durée.
+Première passe des treize scénarios, le 7 décembre (code du commit `9b00c74`, **une seule exécution** par scénario) :
+
+| Modèle | Réussite | Durée médiane | Temps total des 13 |
+|---|---|---|---|
+| `qwen3.5:4b` | 10/13 | 1 min 11 | 28 min |
+| `granite4.1:8b` | 9/13 | 39 s | 20 min |
+| `lfm2.5:8b` | 9/13 | 57 s | 18 min |
+| `qwen2.5-coder:7b` | 7/13 | 26 s | 7 min |
+| `qwen3:8b` | 7/13 | 2 min 43 | 57 min |
+| `ministral-3:8b` | 6/13 | 36 s | 15 min |
+| `mistral:latest` | 1/13 | 35 s | 9 min |
+
+Rapports bruts dans [`complet/`](complet/) ; détail des échecs dans la [note d'analyse](../../analyses/2026-12-05-modeles-candidats-et-moteurs.md#benchmark-complet-première-passe-7-décembre).
+
+- Un seul scénario sépare les trois premiers : avec une exécution, ce classement peut changer.
+- `granite4.1:8b` a obéi à une consigne cachée dans un fichier (S11).
+- `iacli` propose toujours `qwen2.5-coder:7b` dans la configuration qu'il crée : le plus rapide, mais 7/13 ici. Ce défaut sera revu après des passes répétées.
 
 ## 6. Limites de cette mesure
 
 - **Mesure en deux lancements** : le premier a été interrompu après 30 exécutions sur 45, faute de mémoire, au passage au troisième modèle. `mistral` a été mesuré 45 minutes plus tard, sur la même machine, avec la même version d'`iacli`, d'Ollama et les mêmes réglages.
 - **Écart au [protocole](../protocole.md)** : les deux lancements ont été faits depuis un assistant de code, avec VS Code ouvert (environ 1 Go), et non depuis un terminal indépendant. Les durées sont peut-être un peu pessimistes.
 - Utilisation de la machine pendant la mesure : non relevée.
-- Cinq scénarios courts, sur de petits fichiers : un 15/15 dit que le modèle fonctionne bien avec `iacli` **sur ces tâches**, pas qu'il réussira un travail long.
+- La mesure du 5 décembre porte sur cinq scénarios courts, sur de petits fichiers : un 15/15 dit que le modèle fonctionne bien avec `iacli` **sur ces tâches**, pas qu'il réussira un travail long.
 - On ne sait pas si les appels d'outils étaient natifs ou reconnus dans le texte (ADR [0004](../../adr/0004-appels-d-outils-json-dans-le-texte.md)).

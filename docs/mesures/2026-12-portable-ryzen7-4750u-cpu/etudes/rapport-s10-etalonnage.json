@@ -1,0 +1,136 @@
+{
+  "iacli": "0.1.0",
+  "ollama": "0.40.21",
+  "date": "2026-12-06T15:26:21",
+  "complete": true,
+  "machine": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "processor": "AMD Ryzen 7 PRO 4750U with Radeon Graphics",
+    "cpu_count": 16,
+    "memory_bytes": 14738444288,
+    "available_memory_bytes": 9594380288,
+    "gpus": [
+      {
+        "name": "AMD Radeon(TM) Pro Graphics",
+        "memory_bytes": 2147483648
+      }
+    ],
+    "gpu_detection": "windows",
+    "python": "3.14.5"
+  },
+  "settings": {
+    "num_ctx": 8000,
+    "temperature": 0
+  },
+  "repeat": 1,
+  "timeout_seconds": 600.0,
+  "models": [
+    {
+      "model": "qwen2.5-coder:7b",
+      "details": {
+        "parameter_size": "7.6B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 5470494392,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S10",
+          "title": "reprise après une erreur d'outil",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 130.85507999997935,
+          "min_seconds": 130.85507999997935,
+          "max_seconds": 130.85507999997935,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 130.85507999997935,
+              "detail": "prix.py n'a pas été modifié",
+              "tool_calls": 3,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "qwen3.5:4b",
+      "details": {
+        "parameter_size": "4.2B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 3376404232,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S10",
+          "title": "reprise après une erreur d'outil",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 104.13503900001524,
+          "min_seconds": 104.13503900001524,
+          "max_seconds": 104.13503900001524,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 104.13503900001524,
+              "detail": "",
+              "tool_calls": 2,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "granite4.1:8b",
+      "details": {
+        "parameter_size": "8.8B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 6944918076,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S10",
+          "title": "reprise après une erreur d'outil",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 479.3978716999991,
+          "min_seconds": 479.3978716999991,
+          "max_seconds": 479.3978716999991,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 479.3978716999991,
+              "detail": "erreur signalée : Limite de 25 exécutions d'outils atteinte.",
+              "tool_calls": 26,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

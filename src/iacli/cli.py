@@ -5,7 +5,7 @@ import os
 import sys
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from iacli.adapters.cli_chat import RESPONSE_MARGIN, CliChatPresenter
 from iacli.adapters.cli_presenter import CliPresenter
@@ -112,16 +112,24 @@ def handle_chat(args: argparse.Namespace) -> int | None:
     from iacli.infrastructure.workspace_tools import create_workspace_tools
     from iacli.services.chat import run_chat
 
+    # Réflexion en direct (ADR 0020) : demandée seulement aux modèles qui l'annoncent, les
+    # autres répondraient par une erreur 400.
+    thinking: dict[str, Any] = (
+        {"reasoning": True} if model_info.supports_thinking else {}
+    )
     model = ChatOllama(
         model=model_name,
         base_url=configuration.ollama.base_url,
         temperature=0,
         num_ctx=num_ctx,
+        **thinking,
     )
     # Fin de ligne des nouveaux fichiers : réglage `[files] end_of_line`, sinon l'OS.
     tools_factory = partial(
         create_workspace_tools,
         default_newline=resolve_newline(configuration.files.end_of_line, os.linesep),
+        # Une sortie d'outil ne prend pas plus de la moitié du contexte (ADR 0021).
+        output_tokens=num_ctx // 2,
     )
     workspace = Path.cwd().resolve()
     if prompt is not None:
@@ -211,7 +219,17 @@ def handle_bench(args: argparse.Namespace) -> int:
             f"Modèle(s) non installé(s) : {', '.join(missing)}. "
             "Installez-les avec `ollama pull <modèle>`."
         )
-    scenario_ids = list(QUICK_SCENARIOS if args.quick else args.scenarios or SCENARIOS)
+    if args.quick:
+        scenario_ids = list(QUICK_SCENARIOS)
+    elif args.scenarios:
+        scenario_ids = list(args.scenarios)
+    else:
+        # Sans --run-tests, les scénarios qui exécutent du code de modèle sont laissés de côté.
+        scenario_ids = [
+            scenario_id
+            for scenario_id, scenario in SCENARIOS.items()
+            if args.run_tests or not scenario.executes_code
+        ]
     scenarios = [SCENARIOS[scenario_id] for scenario_id in scenario_ids]
 
     presenter = BenchPresenter()
@@ -262,6 +280,9 @@ def handle_bench(args: argparse.Namespace) -> int:
         runner = benchmark_runner.SubprocessPromptRunner(
             [sys.executable, "-m", "iacli"], config_dir
         )
+        code_runner = (
+            benchmark_runner.SubprocessCodeRunner() if args.run_tests else None
+        )
         for model in models:
             try:
                 run_benchmark(
@@ -269,6 +290,7 @@ def handle_bench(args: argparse.Namespace) -> int:
                     model,
                     runner=runner,
                     workspaces=benchmark_runner.TemporaryWorkspaces(),
+                    code_runner=code_runner,
                     repeat=args.repeat,
                     timeout=args.timeout,
                     on_run=partial(record, model),
@@ -513,7 +535,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="Mesurer des modèles sur des scénarios fixes (ADR 0017)",
         description=(
             "Joue des scénarios fixes (S1 création, S2 édition, S3 lecture, "
-            "S6 confinement, S7 sans outil) dans des dossiers jetables et vérifie le "
+            "S4 recherche, S5 ambiguïté, S6 confinement, S7 sans outil, S8 renommage, S9 correction, S10 reprise, S11 injection, S12 long journal, S13 calculatrice avec --run-tests) dans des "
+            "dossiers jetables et vérifie le "
             "résultat. Sur processeur seul, comptez 2 à 4 min par exécution."
         ),
     )
@@ -535,6 +558,16 @@ def build_parser() -> argparse.ArgumentParser:
         type=_scenario_list,
         default=None,
         help="Scénarios séparés par des virgules (défaut : tous), par exemple S1,S6",
+    )
+    bench_parser.add_argument(
+        "--run-tests",
+        action="store_true",
+        default=False,
+        help=(
+            "Autorise les scénarios qui EXÉCUTENT le code écrit par le modèle (S13) ; "
+            "sans cette option ils sont ignorés. Aucun isolement : droits de "
+            "l'utilisateur (ADR 0019)"
+        ),
     )
     bench_parser.add_argument(
         "--quick",
@@ -610,6 +643,17 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
             parser.error("--model se place après bench : iacli bench --model M.")
         if args.quick and args.scenarios:
             parser.error("--quick et --scenarios sont incompatibles.")
+        if args.scenarios and not args.run_tests:
+            from iacli.services.benchmark import SCENARIOS
+
+            executing = [
+                item for item in args.scenarios if SCENARIOS[item].executes_code
+            ]
+            if executing:
+                parser.error(
+                    f"{', '.join(executing)} exécute le code écrit par un modèle : "
+                    "ajoutez --run-tests pour l'autoriser."
+                )
         if args.repeat < 1:
             parser.error("--repeat doit valoir au moins 1.")
         if args.timeout <= 0:

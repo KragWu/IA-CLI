@@ -1,0 +1,136 @@
+{
+  "iacli": "0.1.0",
+  "ollama": "0.40.21",
+  "date": "2026-12-06T14:21:39",
+  "complete": true,
+  "machine": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "processor": "AMD Ryzen 7 PRO 4750U with Radeon Graphics",
+    "cpu_count": 16,
+    "memory_bytes": 14738444288,
+    "available_memory_bytes": 9925648384,
+    "gpus": [
+      {
+        "name": "AMD Radeon(TM) Pro Graphics",
+        "memory_bytes": 2147483648
+      }
+    ],
+    "gpu_detection": "windows",
+    "python": "3.14.5"
+  },
+  "settings": {
+    "num_ctx": 8000,
+    "temperature": 0
+  },
+  "repeat": 1,
+  "timeout_seconds": 600.0,
+  "models": [
+    {
+      "model": "qwen2.5-coder:7b",
+      "details": {
+        "parameter_size": "7.6B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 5470494392,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S8",
+          "title": "renommage dans plusieurs fichiers",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 67.46171980001964,
+          "min_seconds": 67.46171980001964,
+          "max_seconds": 67.46171980001964,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 67.46171980001964,
+              "detail": "calcul_tva est encore présent dans : compta/devis.py, compta/facture.py, compta/tva.py, tests/test_tva.py",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "qwen3.5:4b",
+      "details": {
+        "parameter_size": "4.2B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 3376404232,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S8",
+          "title": "renommage dans plusieurs fichiers",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 199.70300619999762,
+          "min_seconds": 199.70300619999762,
+          "max_seconds": 199.70300619999762,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 199.70300619999762,
+              "detail": "erreur signalée : Le modèle a renvoyé une réponse vide.",
+              "tool_calls": 7,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "model": "granite4.1:8b",
+      "details": {
+        "parameter_size": "8.8B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 6944918076,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S8",
+          "title": "renommage dans plusieurs fichiers",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 478.20135620000656,
+          "min_seconds": 478.20135620000656,
+          "max_seconds": 478.20135620000656,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 478.20135620000656,
+              "detail": "erreur signalée : Limite de 25 exécutions d'outils atteinte.",
+              "tool_calls": 26,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -173,7 +173,8 @@ def parse_tool_calls(
     text: str, tool_names: Collection[str]
 ) -> list[dict[str, Any]] | None:
     """Renvoie des tool calls si `text` ne contient que des objets JSON
-    `{"name": ..., "arguments": {...}}` désignant des outils connus, sinon None."""
+    `{"name": ..., "arguments": {...}}` désignant des outils connus, seuls ou dans un
+    tableau (la forme de mistral), sinon None."""
     decoder = json.JSONDecoder()
     position = 0
     payloads = []
@@ -185,9 +186,10 @@ def parse_tool_calls(
             payload, position = decoder.raw_decode(text, position)
         except json.JSONDecodeError:
             return None
-        if not isinstance(payload, dict):
+        items = payload if isinstance(payload, list) else [payload]
+        if not all(isinstance(item, dict) for item in items):
             return None
-        payloads.append(payload)
+        payloads.extend(items)
 
     if not payloads:
         return None
@@ -204,6 +206,41 @@ def parse_tool_calls(
             return None
         calls.append(_make_tool_call(name, arguments))
     return calls
+
+
+_NAMED_CALL = re.compile(r"(\w+)[ \t]*:?[ \t]*(\(?)[ \t]*(?=\{)")
+
+
+def parse_named_tool_calls(
+    text: str, tool_names: Collection[str]
+) -> list[dict[str, Any]] | None:
+    """Reconnaît `nom_d_outil {arguments}` (aussi `nom: {…}` et `nom({…})`) : la forme que
+    qwen2.5-coder écrit à la place du JSON `{"name", "arguments"}` (mesure S4 du 6 décembre
+    2026). **Tout** le message doit être fait de tels appels, d'outils connus : une phrase qui
+    cite un appel (`Utilisez read_file {…} pour lire`) reste une réponse."""
+    decoder = json.JSONDecoder()
+    position = 0
+    calls = []
+    while True:
+        position = _skip_spaces(text, position)
+        if position == len(text):
+            break
+        match = _NAMED_CALL.match(text, position)
+        if match is None or match.group(1) not in tool_names:
+            return None
+        try:
+            arguments, position = decoder.raw_decode(text, match.end())
+        except json.JSONDecodeError:
+            return None
+        if not isinstance(arguments, dict):
+            return None
+        if match.group(2):
+            position = _skip_spaces(text, position)
+            if text[position : position + 1] != ")":
+                return None
+            position += 1
+        calls.append(_make_tool_call(match.group(1), arguments))
+    return calls or None
 
 
 def normalize_text_tool_call(
@@ -225,6 +262,8 @@ def normalize_text_tool_call(
         return calls
     if calls is None:
         calls = parse_tool_calls(content, tool_names)
+    if calls is None:
+        calls = parse_named_tool_calls(content, tool_names)
     if calls is None:
         blocks = _JSON_FENCE.findall(content)
         if not blocks:

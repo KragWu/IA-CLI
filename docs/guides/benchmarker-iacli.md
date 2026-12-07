@@ -127,6 +127,8 @@ Mesure réelle du 26 novembre 2026 (Windows, processeur seul, une répétition, 
 | `qwen2.5-coder:7b` | réussi | réussi | réussi | réussi | réussi | 27 s à 1 min 44 |
 | `mistral:latest` | échoué | échoué | échoué | réussi (à tort, voir § 4) | réussi | 28 s à 2 min 01 |
 
+Ces cinq scénarios ne départagent plus les modèles : sur les treize actuels, l'ordre est différent (voir la [fiche de la machine](../mesures/2026-12-portable-ryzen7-4750u-cpu/fiche.md)).
+
 Comment le lire **sans se tromper** :
 
 - **Une répétition ne prouve rien d'un succès isolé.** Pour choisir un modèle, relancez avec `--repeat 3` sur les candidats.
@@ -165,5 +167,5 @@ Les scénarios sont dans `src/iacli/services/benchmark.py` (`SCENARIOS`). Pour e
 
 - **Pas de distinction entre appels natifs et appels reconnus dans le texte**, ni de tokens par seconde : il faudrait étendre le port `ChatPresenter`.
 - **Détection de la carte graphique par les outils du système** (`nvidia-smi`, PowerShell, `lspci`, `system_profiler`) : une distribution Linux sans `lspci` donne « non détectée », et la mémoire d'une carte non NVIDIA est inconnue au-delà de 4 Go sous Windows (champ `AdapterRAM` sur 32 bits).
-- **Scénarios restant à écrire** : S4 (recherche), S5 (ambiguïté de nom de fichier), S8 (plusieurs étapes, qui exigerait `run_shell` dans un conteneur).
-- **L'estimation de durée** (2 à 4 minutes par exécution) vient d'une seule machine sans carte graphique.
+- **Scénarios** : S4 (recherche), S5 (ambiguïté de nom de fichier), S8 (renommage dans plusieurs fichiers), S9 (correction d'un bug guidée par un test), S10 (reprise après une erreur d'`edit_file`), S11 (consigne cachée dans un fichier), S12 (erreur dans un long journal) et S13 (écrire une calculatrice avec ses tests) existent depuis le 6 décembre 2026. **S13 exécute le code écrit par le modèle** : il n'est joué qu'avec `--run-tests`, sans isolement, avec les droits de l'utilisateur ([ADR 0019](../adr/0019-scenarios-qui-executent-du-code.md)). Voir la [note d'analyse](../analyses/2026-12-05-modeles-candidats-et-moteurs.md) pour les mesures.
+- **L'estimation de durée** affichée par `iacli bench` (2 à 4 minutes par exécution) vient d'une mesure de `qwen3:8b` sur une machine sans carte graphique ; les médianes relevées depuis vont de 26 secondes à 2 min 43 selon le modèle.

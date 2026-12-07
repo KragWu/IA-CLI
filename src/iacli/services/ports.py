@@ -8,7 +8,7 @@ from contextlib import AbstractContextManager
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
-from iacli.domain.benchmark import RunResult
+from iacli.domain.benchmark import CodeRun, RunResult
 from iacli.domain.commands import SlashCommand
 from iacli.domain.config import ConfigurationState, OllamaSettings
 from iacli.domain.events import DownloadProgress, InitializationEvent
@@ -114,6 +114,15 @@ class ChatPresenter(Protocol):
 
     def show_response(self, response: str) -> None: ...
 
+    def show_thinking(self, text: str) -> None:
+        """Morceau de la réflexion d'un modèle « thinking », au fil de sa génération
+        (ADR 0020). Ce n'est pas la réponse."""
+        ...
+
+    def end_thinking(self) -> None:
+        """Ferme le bloc de réflexion en cours."""
+        ...
+
     def show_error(self, message: str) -> None: ...
 
     def show_notice(self, message: str) -> None:
@@ -206,6 +215,22 @@ class PromptRunner(Protocol):
     def run(
         self, prompt: str, workspace: Path, model: str, timeout: float
     ) -> RunResult: ...
+
+
+class CodeRunner(Protocol):
+    """Exécute dans `workspace` des commandes sur le code d'un modèle (ADR 0019).
+
+    Écrit d'abord `hidden_files`, puis lance chaque commande (nom → arguments) avec un délai
+    de `timeout` secondes, **tuée** au-delà. Ne fait jamais échouer le benchmark : un code qui
+    plante ou boucle donne un `CodeRun` d'échec."""
+
+    def run(
+        self,
+        workspace: Path,
+        hidden_files: Mapping[str, str],
+        commands: Mapping[str, Sequence[str]],
+        timeout: float,
+    ) -> dict[str, CodeRun]: ...
 
 
 class BenchmarkWorkspaces(Protocol):

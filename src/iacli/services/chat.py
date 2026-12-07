@@ -15,6 +15,7 @@ from langchain_core.messages import (
 )
 
 from iacli.domain.commands import COMMANDS, InputKind, SlashCommand, parse_input
+from iacli.domain.status import format_tokens
 from iacli.services.agent_graph import AgentState, build_control_graph
 from iacli.services.ports import ChatPresenter, ConsolePresenter, ToolsFactory
 from iacli.services.tool_call_parser import is_tool_call_feedback
@@ -23,6 +24,9 @@ from iacli.services.tool_call_parser import is_tool_call_feedback
 MAX_TOOL_ITERATIONS = 25
 # Part de la fenêtre de contexte à partir de laquelle l'utilisateur est alerté.
 CONTEXT_WARNING_RATIO = 0.8
+# Extrait de l'erreur 400 d'Ollama quand la demande ne tient pas dans `num_ctx`.
+_CONTEXT_OVERFLOW = "longer than the context length"
+_REMOVED_OUTPUT = "[sortie retirée de l'historique : trop grande pour le contexte]"
 
 
 def evaluate_response(state: AgentState) -> bool:
@@ -81,6 +85,8 @@ class ChatSession:
             on_agent_timing=lambda elapsed: presenter.show_action_timing(
                 "modèle", elapsed
             ),
+            on_thinking=presenter.show_thinking,
+            on_thinking_end=presenter.end_thinking,
         )
         # Historique de la conversation conservé en mémoire pour toute la session ; la session ne
         # l'écrit jamais sur disque. (Seule la saisie de l'utilisateur peut l'être, par l'adapter
@@ -193,6 +199,7 @@ class ChatSession:
     def _run_turn(self, user_input: str) -> None:
         presenter = self._presenter
         presenter.start_progress()
+        turn_start = len(self._messages)
         outcome = _run_turn(
             self._graph,
             self._messages,
@@ -201,7 +208,12 @@ class ChatSession:
             perf_counter(),
             self._cancel_requested,
         )
-        self._messages = outcome.messages
+        overflow = outcome.error is not None and _CONTEXT_OVERFLOW in str(outcome.error)
+        self._messages = (
+            _without_tool_outputs(outcome.messages, turn_start)
+            if overflow
+            else outcome.messages
+        )
         # Un tour annulé ne rapporte aucune mesure : elle vient d'un appel interrompu. Son
         # historique garde les outils déjà exécutés (le modèle doit savoir qu'un fichier a été
         # écrit) mais pas l'appel interrompu. Un tour en erreur garde la
@@ -217,6 +229,8 @@ class ChatSession:
             presenter.clear_context_usage()
         if outcome.cancelled:
             presenter.show_cancelled()
+        elif overflow:
+            presenter.show_error(_overflow_message(self._context_limit))
         elif outcome.error is not None:
             presenter.show_error(str(outcome.error) or type(outcome.error).__name__)
         else:
@@ -363,6 +377,29 @@ def _run_turn(
         response,
         context_tokens=context_tokens,
     )
+
+
+def _overflow_message(limit: int | None) -> str:
+    size = f" (num_ctx = {format_tokens(limit)})" if limit is not None else ""
+    return (
+        f"La demande dépasse la fenêtre de contexte du modèle{size}. Demandez une partie "
+        "du fichier ou une recherche, tapez /clear pour repartir d'un historique vide, "
+        "ou augmentez num_ctx dans config.toml."
+    )
+
+
+def _without_tool_outputs(messages: list[BaseMessage], start: int) -> list[BaseMessage]:
+    """Remplace les sorties d'outils du tour (à partir de `start`) : gardées, elles feraient
+    échouer aussi tous les tours suivants. Les appels restent : le modèle sait ce qu'il a
+    fait, y compris les fichiers écrits."""
+    return [
+        message.model_copy(update={"content": _REMOVED_OUTPUT})
+        if index >= start
+        and isinstance(message, ToolMessage)
+        and len(str(message.content)) > len(_REMOVED_OUTPUT)
+        else message
+        for index, message in enumerate(messages)
+    ]
 
 
 def _context_tokens(messages: list[BaseMessage], start: int) -> int | None:

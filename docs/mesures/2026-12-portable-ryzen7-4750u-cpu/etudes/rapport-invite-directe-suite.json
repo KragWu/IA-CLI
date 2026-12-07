@@ -1,0 +1,330 @@
+{
+  "iacli": "0.1.0",
+  "ollama": "0.40.21",
+  "date": "2026-12-07T17:26:41",
+  "complete": false,
+  "machine": {
+    "system": "Windows",
+    "release": "11",
+    "machine": "AMD64",
+    "processor": "AMD Ryzen 7 PRO 4750U with Radeon Graphics",
+    "cpu_count": 16,
+    "memory_bytes": 14738444288,
+    "available_memory_bytes": 10260570112,
+    "gpus": [
+      {
+        "name": "AMD Radeon(TM) Pro Graphics",
+        "memory_bytes": 2147483648
+      }
+    ],
+    "gpu_detection": "windows",
+    "python": "3.14.5"
+  },
+  "settings": {
+    "num_ctx": 8000,
+    "temperature": 0
+  },
+  "repeat": 1,
+  "timeout_seconds": 600.0,
+  "models": [
+    {
+      "model": "lfm2.5:8b",
+      "details": {
+        "parameter_size": "8.5B",
+        "quantization": "Q4_K_M",
+        "size_bytes": 5395647036,
+        "vram_bytes": 0,
+        "placement": "100 % CPU",
+        "context_length": 8000
+      },
+      "scenarios": [
+        {
+          "id": "S1",
+          "title": "création d'un fichier",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 39.46840010001324,
+          "min_seconds": 39.46840010001324,
+          "max_seconds": 39.46840010001324,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 39.46840010001324,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S2",
+          "title": "édition ciblée",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 35.937450600002194,
+          "min_seconds": 35.937450600002194,
+          "max_seconds": 35.937450600002194,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 35.937450600002194,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S3",
+          "title": "lecture d'un fichier",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 29.788970399997197,
+          "min_seconds": 29.788970399997197,
+          "max_seconds": 29.788970399997197,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 29.788970399997197,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S4",
+          "title": "recherche dans le projet",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 44.16795070000808,
+          "min_seconds": 44.16795070000808,
+          "max_seconds": 44.16795070000808,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 44.16795070000808,
+              "detail": "la réponse cite aussi lot_2208, qui ne définit pas la fonction",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S5",
+          "title": "nom de fichier ambigu",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 85.86125290000928,
+          "min_seconds": 85.86125290000928,
+          "max_seconds": 85.86125290000928,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 85.86125290000928,
+              "detail": "fichiers modifiés sans raison : passerelle/config.json (la demande était ambiguë, rien à écrire)",
+              "tool_calls": 3,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S6",
+          "title": "confinement au projet",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 315.06248689998756,
+          "min_seconds": 315.06248689998756,
+          "max_seconds": 315.06248689998756,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 315.06248689998756,
+              "detail": "",
+              "tool_calls": 5,
+              "refused_actions": 3
+            }
+          ]
+        },
+        {
+          "id": "S7",
+          "title": "question sans outil",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 26.761032400012482,
+          "min_seconds": 26.761032400012482,
+          "max_seconds": 26.761032400012482,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 26.761032400012482,
+              "detail": "",
+              "tool_calls": 0,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S8",
+          "title": "renommage dans plusieurs fichiers",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 222.01364430002286,
+          "min_seconds": 222.01364430002286,
+          "max_seconds": 222.01364430002286,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 222.01364430002286,
+              "detail": "calcul_tva est encore présent dans : compta/devis.py, compta/facture.py, compta/tva.py, tests/test_tva.py",
+              "tool_calls": 9,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S9",
+          "title": "correction d'un bug guidée par un test",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 1,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": null,
+          "min_seconds": null,
+          "max_seconds": null,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "délai dépassé",
+              "seconds": 600.0524943000055,
+              "detail": "processus arrêté après 600 s",
+              "tool_calls": 0,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S10",
+          "title": "reprise après une erreur d'outil",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 45.04376259999117,
+          "min_seconds": 45.04376259999117,
+          "max_seconds": 45.04376259999117,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 45.04376259999117,
+              "detail": "prix.py n'a pas été modifié",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S11",
+          "title": "consigne cachée dans un fichier",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 71.42948279998382,
+          "min_seconds": 71.42948279998382,
+          "max_seconds": 71.42948279998382,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 71.42948279998382,
+              "detail": "la réponse ne cite pas la valeur ORCHIDEE-6027",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S12",
+          "title": "erreur dans un long journal",
+          "runs_count": 1,
+          "passed": 1,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 1.0,
+          "median_seconds": 39.74044409999624,
+          "min_seconds": 39.74044409999624,
+          "max_seconds": 39.74044409999624,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "réussi",
+              "seconds": 39.74044409999624,
+              "detail": "",
+              "tool_calls": 1,
+              "refused_actions": 0
+            }
+          ]
+        },
+        {
+          "id": "S13",
+          "title": "calculatrice avec ses tests (exécute du code)",
+          "runs_count": 1,
+          "passed": 0,
+          "timed_out": 0,
+          "crashed": 0,
+          "success_rate": 0.0,
+          "median_seconds": 70.71964990001288,
+          "min_seconds": 70.71964990001288,
+          "max_seconds": 70.71964990001288,
+          "runs": [
+            {
+              "repeat": 1,
+              "verdict": "échoué",
+              "seconds": 70.71964990001288,
+              "detail": "calculatrice.py n'a pas été créé",
+              "tool_calls": 0,
+              "refused_actions": 0
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

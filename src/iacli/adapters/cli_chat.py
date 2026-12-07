@@ -22,6 +22,14 @@ RESPONSE_PREFIX = "iacli> "
 # Colonnes réservées au rendu markdown : le préfixe, plus une colonne libre (écrire dans la
 # dernière colonne provoque, dans certains terminaux, un retour à la ligne en trop).
 RESPONSE_MARGIN = len(RESPONSE_PREFIX) + 1
+# Préfixe de la réflexion d'un modèle « thinking » ; ses lignes suivantes s'alignent après.
+THINKING_PREFIX = "réflexion> "
+
+
+def _write_to_stdout(text: str) -> None:
+    """Écrit sans saut de ligne et vide le tampon : le texte doit apparaître au fil de l'eau."""
+    sys.stdout.write(text)
+    sys.stdout.flush()
 
 
 def _render_or_plain(render: Callable[[str], str], text: str) -> str:
@@ -49,7 +57,11 @@ class CliChatPresenter:
         render_markdown: Callable[[str], str] | None = None,
         render_diff: Callable[[str], str] | None = None,
         prompt_fn: Callable[[str], str] | None = None,
+        write_fn: Callable[[str], None] = _write_to_stdout,
     ) -> None:
+        self._write = write_fn
+        self._thinking = False
+        self._progress_paused_for_thinking = False
         self._prompt_fn = prompt_fn or input_fn
         self._model = ""
         self._context: tuple[int, int] | None = None
@@ -96,6 +108,24 @@ class CliChatPresenter:
             rendered = _render_or_plain(self._render_markdown, response)
             response = rendered.replace("\n", "\n" + indent)
         self._emit(f"\n{RESPONSE_PREFIX}{response}\n")
+
+    def show_thinking(self, text: str) -> None:
+        """Écrit la réflexion au fil de sa génération ; l'indicateur animé, qui effacerait
+        la ligne en cours, est suspendu pendant ce temps."""
+        if not self._thinking:
+            self._thinking = True
+            self._progress_paused_for_thinking = self._progress_thread is not None
+            self.stop_progress()
+            self._write(THINKING_PREFIX)
+        self._write(safe(text).replace("\n", "\n" + " " * len(THINKING_PREFIX)))
+
+    def end_thinking(self) -> None:
+        if not self._thinking:
+            return
+        self._thinking = False
+        self._write("\n")
+        if self._progress_paused_for_thinking:
+            self.resume_progress()
 
     def show_error(self, message: str) -> None:
         self._emit(f"erreur> {safe(message)}")

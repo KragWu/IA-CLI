@@ -6,15 +6,17 @@ coopérative (ADR 0010) et ne couperait pas un appel au modèle bloqué. Un proc
 se **tue** au bout du délai."""
 
 import json
+import os
 import shutil
 import subprocess
+import sys
 import tempfile
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from time import perf_counter
 
-from iacli.domain.benchmark import RunResult
+from iacli.domain.benchmark import CodeRun, RunResult
 
 # Options fixes de chaque exécution : la demande est lue sur l'entrée standard (`-p -`), ce
 # qui évite tout souci de guillemets ou de longueur de ligne de commande ; seules les
@@ -68,6 +70,74 @@ class SubprocessPromptRunner:
         return RunResult(
             process.returncode, _parse_report(stdout), perf_counter() - started
         )
+
+
+# Sortie gardée d'une commande lancée sur le code d'un modèle : la fin, où se lit l'erreur.
+CODE_OUTPUT_LIMIT = 4000
+
+
+class SubprocessCodeRunner:
+    """Implémente le port `CodeRunner` (ADR 0019) : chaque commande est un processus fils lancé
+    dans le dossier de travail, **tué** au délai. `python` désigne l'interpréteur de ce
+    processus. Aucun isolement : le code d'un modèle s'exécute avec les droits de
+    l'utilisateur, d'où l'option explicite `--run-tests`."""
+
+    def run(
+        self,
+        workspace: Path,
+        hidden_files: Mapping[str, str],
+        commands: Mapping[str, Sequence[str]],
+        timeout: float,
+    ) -> dict[str, CodeRun]:
+        _write_files(workspace, hidden_files)
+        environment = {
+            **os.environ,
+            "PYTHONDONTWRITEBYTECODE": "1",
+            "PYTHONIOENCODING": "utf-8",
+        }
+        return {
+            name: self._run_one(workspace, command, environment, timeout)
+            for name, command in commands.items()
+        }
+
+    @staticmethod
+    def _run_one(
+        workspace: Path,
+        command: Sequence[str],
+        environment: Mapping[str, str],
+        timeout: float,
+    ) -> CodeRun:
+        arguments = [
+            sys.executable if part == "python" else part for part in command[:1]
+        ]
+        arguments += list(command[1:])
+        try:
+            process = subprocess.Popen(
+                arguments,
+                cwd=workspace,
+                env=dict(environment),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+            )
+        except OSError as error:
+            return CodeRun(None, f"commande impossible à lancer : {error}")
+        try:
+            stdout, _ = process.communicate(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            stdout, _ = process.communicate()
+            return CodeRun(None, _tail_output(stdout), timed_out=True)
+        except BaseException:
+            process.kill()
+            process.wait()
+            raise
+        return CodeRun(process.returncode, _tail_output(stdout))
+
+
+def _tail_output(output: bytes) -> str:
+    text = output.decode("utf-8", errors="replace")
+    return text if len(text) <= CODE_OUTPUT_LIMIT else text[-CODE_OUTPUT_LIMIT:]
 
 
 def _parse_report(stdout: bytes) -> dict[str, object] | None:
