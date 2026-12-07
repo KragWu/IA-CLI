@@ -14,6 +14,12 @@ class ModelInfo:
     parameter_size: str | None = None
     quantization: str | None = None
 
+    @property
+    def supports_thinking(self) -> bool:
+        """Vrai si Ollama annonce la capacité `thinking`. Demander sa réflexion à un modèle
+        qui ne l'a pas donne une erreur 400 : « inconnu » vaut donc non."""
+        return self.capabilities is not None and "thinking" in self.capabilities
+
     def limit_context(self, requested: int) -> int:
         """Fenêtre de contexte utilisable : celle demandée, plafonnée au maximum du modèle."""
         if self.context_length is None:

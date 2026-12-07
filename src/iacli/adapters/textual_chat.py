@@ -37,6 +37,9 @@ from iacli.domain.text import neutralize_control_characters as safe
 from iacli.services.ports import ChatTurns, HistoryStore
 
 RESPONSE_PREFIX = "iacli> "
+THINKING_PREFIX = "réflexion> "
+# Lignes de la réflexion en cours montrées en direct ; le journal garde ensuite tout.
+THINKING_LIVE_LINES = 6
 
 
 class ChatScreen(Protocol):
@@ -56,6 +59,10 @@ class ChatScreen(Protocol):
     def set_model(self, model: str) -> None: ...
 
     def set_context(self, context: tuple[int, int] | None) -> None: ...
+
+    def show_thinking(self, text: str) -> None: ...
+
+    def hide_thinking(self) -> None: ...
 
 
 class TextualPresenter:
@@ -82,6 +89,23 @@ class TextualPresenter:
         self._render_diff = render_diff
         self._ask = ask
         self.context_usage: tuple[int, int] | None = None
+        self._thinking = ""
+
+    def show_thinking(self, text: str) -> None:
+        self._thinking += safe(text)
+        if self._screen is not None:
+            self._screen.show_thinking(self._thinking)
+
+    def end_thinking(self) -> None:
+        thinking, self._thinking = self._thinking, ""
+        if not thinking:
+            return
+        if self._screen is not None:
+            self._screen.hide_thinking()
+        indented = thinking.replace("\n", "\n" + " " * len(THINKING_PREFIX))
+        # En grisé : la réflexion ne doit pas se confondre avec la réponse. Les séquences
+        # ANSI venues du modèle ont été neutralisées par `safe`.
+        self._emit(f"\x1b[2m{THINKING_PREFIX}{indented}\x1b[0m")
 
     def start(self, workspace: Path, model: str) -> None:
         if self._screen is not None:
@@ -289,6 +313,7 @@ class ChatApp(App[None]):
     CSS = """
     #question { display: none; text-style: bold; color: yellow; }
     #progress { display: none; }
+    #thinking { display: none; color: $text-muted; }
     #hint { display: none; color: $text-muted; }
     #prompt { height: auto; max-height: 8; border: none; padding: 0; }
     #status { background: $panel; }
@@ -333,6 +358,7 @@ class ChatApp(App[None]):
 
     def compose(self) -> ComposeResult:
         yield RichLog(id="log", wrap=True, markup=False, highlight=False)
+        yield Label(id="thinking")
         yield Label(id="progress")
         yield Label(id="question")
         yield Label(id="hint")
@@ -465,6 +491,22 @@ class ChatApp(App[None]):
                 style=self.context_style,
             )
         self.query_one("#status", Label).update(status)
+
+    def show_thinking(self, text: str) -> None:
+        self._on_ui_thread(self._apply_thinking, text)
+
+    def hide_thinking(self) -> None:
+        self._on_ui_thread(self._apply_thinking, "")
+
+    def _apply_thinking(self, text: str) -> None:
+        try:
+            label = self.query_one("#thinking", Label)
+        except NoMatches:
+            return
+        label.display = bool(text)
+        tail = "\n".join(text.splitlines()[-THINKING_LIVE_LINES:])
+        # Une très longue ligne sans saut remplirait l'écran : seule sa fin est montrée.
+        label.update(Text(THINKING_PREFIX + tail[-THINKING_LIVE_LINES * 100 :]))
 
     def start_progress(self) -> None:
         self._on_ui_thread(

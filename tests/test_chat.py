@@ -276,6 +276,35 @@ def test_chat_handler_refuses_model_without_tool_support(tmp_path, monkeypatch):
         _handle_chat_with_capabilities(tmp_path, monkeypatch, {"completion"})
 
 
+def test_chat_handler_asks_for_thinking_only_when_the_model_supports_it(
+    tmp_path, monkeypatch
+):
+    arguments: dict[str, object] = {}
+
+    _handle_chat_with_capabilities(
+        tmp_path,
+        monkeypatch,
+        {"completion", "tools", "thinking"},
+        model_arguments=arguments,
+    )
+
+    assert arguments["reasoning"] is True
+
+
+@pytest.mark.parametrize("capabilities", [{"completion", "tools"}, None])
+def test_chat_handler_never_asks_for_thinking_otherwise(
+    tmp_path, monkeypatch, capabilities
+):
+    # Ollama refuse `think=True` (erreur 400) à un modèle qui ne sait pas réfléchir.
+    arguments: dict[str, object] = {}
+
+    _handle_chat_with_capabilities(
+        tmp_path, monkeypatch, capabilities, model_arguments=arguments
+    )
+
+    assert "reasoning" not in arguments
+
+
 def test_chat_handler_starts_when_model_supports_tools(tmp_path, monkeypatch):
     calls = _handle_chat_with_capabilities(
         tmp_path, monkeypatch, {"completion", "tools"}

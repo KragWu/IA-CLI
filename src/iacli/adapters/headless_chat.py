@@ -39,6 +39,8 @@ OutputFormat = Literal["text", "json"]
 # Une valeur d'argument (le `content` d'un `write_file`) peut peser des mégaoctets : le
 # rapport JSON n'en garde que le début.
 MAX_ARGUMENT_LENGTH = 200
+# Réflexion gardée dans le rapport JSON : sa fin, là où le modèle conclut.
+MAX_THINKING_LENGTH = 4_000
 MODEL_ACTION = "modèle"
 EMPTY_RESPONSE = "réponse vide du modèle."
 
@@ -71,6 +73,11 @@ def _print_to_stderr(line: str) -> None:
     print(line, file=sys.stderr)
 
 
+def _write_to_stderr(text: str) -> None:
+    sys.stderr.write(text)
+    sys.stderr.flush()
+
+
 class HeadlessPresenter:
     """Implémente le port `ChatPresenter` sans lire la saisie.
 
@@ -90,7 +97,11 @@ class HeadlessPresenter:
         allow_write: bool = False,
         allow_shell: bool = False,
         output_format: OutputFormat = "text",
+        write_fn: Callable[[str], None] = _write_to_stderr,
     ) -> None:
+        self._write_error = write_fn
+        self._thinking = False
+        self._thoughts: list[str] = []
         self._output = output_fn
         self._error = error_fn
         self._allow_write = allow_write
@@ -134,6 +145,19 @@ class HeadlessPresenter:
     def start(self, workspace: Path, model: str) -> None:
         self._model = model
         self._error(f"[iacli] modèle {safe(model)}, projet {safe(str(workspace))}")
+
+    def show_thinking(self, text: str) -> None:
+        if not self._thinking:
+            self._thinking = True
+            self._thoughts.append("")
+            self._write_error("[iacli] réflexion> ")
+        self._thoughts[-1] += text
+        self._write_error(safe(text))
+
+    def end_thinking(self) -> None:
+        if self._thinking:
+            self._thinking = False
+            self._write_error("\n")
 
     def show_error(self, message: str) -> None:
         self._failed = True
@@ -282,6 +306,8 @@ class HeadlessPresenter:
             "iacli": __version__,
             "model": self._model,
             "response": self._response,
+            # Distincte de la réponse : le benchmark ne doit pas les confondre.
+            "thinking": "\n".join(self._thoughts)[-MAX_THINKING_LENGTH:] or None,
             "exit_code": exit_code,
             "total_seconds": self._total_seconds,
             "model_seconds": self._model_seconds,

@@ -5,7 +5,7 @@ import os
 import sys
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from iacli.adapters.cli_chat import RESPONSE_MARGIN, CliChatPresenter
 from iacli.adapters.cli_presenter import CliPresenter
@@ -112,11 +112,17 @@ def handle_chat(args: argparse.Namespace) -> int | None:
     from iacli.infrastructure.workspace_tools import create_workspace_tools
     from iacli.services.chat import run_chat
 
+    # Réflexion en direct (ADR 0020) : demandée seulement aux modèles qui l'annoncent, les
+    # autres répondraient par une erreur 400.
+    thinking: dict[str, Any] = (
+        {"reasoning": True} if model_info.supports_thinking else {}
+    )
     model = ChatOllama(
         model=model_name,
         base_url=configuration.ollama.base_url,
         temperature=0,
         num_ctx=num_ctx,
+        **thinking,
     )
     # Fin de ligne des nouveaux fichiers : réglage `[files] end_of_line`, sinon l'OS.
     tools_factory = partial(
