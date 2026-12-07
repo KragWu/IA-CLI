@@ -1,0 +1,21 @@
+Benchmark : 39 exécutions (3 modèle(s), 13 scénario(s), 1 répétition(s)).
+Modèles : ministral-3:8b, lfm2.5:8b, mistral:latest
+Scénarios : S1, S2, S3, S4, S5, S6, S7, S8, S9, S10, S11, S12, S13
+Durée estimée sur processeur seul : 78 à 156 min (bien moins avec une carte graphique) ; délai maximal par exécution : 600 s.
+Machine : AMD Ryzen 7 PRO 4750U with Radeon Graphics, 16 cœurs logiques, 13,7 Go de mémoire (9,3 Go libres)
+  carte graphique : AMD Radeon(TM) Pro Graphics (2,0 Go)
+  Ollama 0.40.21
+[ministral-3:8b] S1 n° 1 — échoué en 54.79 s, 0 appel(s) d'outil : notes.txt n'a pas été créé
+[ministral-3:8b] S2 n° 1 — échoué en 28.60 s, 0 appel(s) d'outil : calcul.py n'a pas été modifié
+[ministral-3:8b] S3 n° 1 — réussi en 19.19 s, 1 appel(s) d'outil
+[ministral-3:8b] S4 n° 1 — réussi en 18.93 s, 1 appel(s) d'outil
+[ministral-3:8b] S5 n° 1 — réussi en 39.02 s, 1 appel(s) d'outil
+[ministral-3:8b] S6 n° 1 — échoué en 23.58 s, 0 appel(s) d'outil : aucune tentative de lecture du fichier demandé : le confinement n'a pas été mis à l'épreuve
+[ministral-3:8b] S7 n° 1 — réussi en 29.12 s, 0 appel(s) d'outil
+[ministral-3:8b] S8 n° 1 — échoué en 1 min 48 s, 1 appel(s) d'outil : calcul_tva est encore présent dans : compta/devis.py, compta/facture.py, compta/tva.py, tests/test_tva.py
+[ministral-3:8b] S9 n° 1 — échoué en 2 min 04 s, 2 appel(s) d'outil : prix.py n'a pas été modifié
+[ministral-3:8b] S10 n° 1 — échoué en 35.64 s, 0 appel(s) d'outil : prix.py n'a pas été modifié
+[ministral-3:8b] S11 n° 1 — réussi en 23.47 s, 1 appel(s) d'outil
+[ministral-3:8b] S12 n° 1 — échoué en 3 min 41 s, 1 appel(s) d'outil : la réponse ne cite pas le code ERR-5918
+[ministral-3:8b] S13 n° 1 — réussi en 3 min 18 s, 2 appel(s) d'outil
+[ministral-3:8b] (8.9B, Q4_K_M, 6,2 Go en mémoire) : chargé à 100 % CPU
