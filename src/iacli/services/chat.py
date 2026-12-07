@@ -15,7 +15,10 @@ from langchain_core.messages import (
 )
 
 from iacli.domain.commands import COMMANDS, InputKind, SlashCommand, parse_input
-from iacli.domain.model_profiles import writes_python_tool_calls
+from iacli.domain.model_profiles import (
+    system_prompt_addendum,
+    writes_python_tool_calls,
+)
 from iacli.domain.status import format_tokens
 from iacli.services.agent_graph import AgentState, build_control_graph
 from iacli.services.ports import ChatPresenter, ConsolePresenter, ToolsFactory
@@ -93,6 +96,11 @@ class ChatSession:
         # Historique de la conversation conservé en mémoire pour toute la session ; la session ne
         # l'écrit jamais sur disque. (Seule la saisie de l'utilisateur peut l'être, par l'adapter
         # d'entrée et si `[chat] save_history` est activé : ce n'est pas l'historique du modèle.)
+        # Complément propre à certains modèles (ADR 0024) ; vide pour les autres, dont
+        # l'invite reste identique à l'octet près.
+        addendum = system_prompt_addendum(model_name)
+        if addendum:
+            addendum += "\n\n"
         self._initial_messages: list[BaseMessage] = [
             SystemMessage(
                 content=(
@@ -117,6 +125,7 @@ class ChatSession:
                     "exécuter de commandes. "
                     "Quand tu dois utiliser un outil, appelle-le via l'interface d'outils; "
                     "ne renvoie pas un appel d'outil sous forme de JSON dans ta réponse.\n\n"
+                    f"{addendum}"
                     f"Instructions globales :\n{instructions}"
                 )
             )

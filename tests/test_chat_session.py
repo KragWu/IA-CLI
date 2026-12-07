@@ -352,3 +352,35 @@ def test_other_sessions_keep_the_python_form_as_an_answer(tmp_path):
     session.handle("Lis a.txt")
 
     assert len(model.calls) == 1
+
+
+def _system_prompt(tmp_path, model_name):
+    model = FakeChatModel()
+    presenter = CliChatPresenter(input_fn=_no_prompt, output_fn=lambda _line: None)
+    session = ChatSession(
+        model,
+        tmp_path,
+        "consignes de l'utilisateur",
+        model_name,
+        presenter=presenter,
+        tools_factory=create_workspace_tools,
+    )
+    session.handle("bonjour")
+    return str(model.calls[0][0].content)
+
+
+def test_a_ministral_3_session_adds_its_prompt_addendum(tmp_path):
+    from iacli.domain.model_profiles import system_prompt_addendum
+
+    prompt = _system_prompt(tmp_path, "ministral-3:8b")
+
+    assert system_prompt_addendum("ministral-3:8b") in prompt
+    # Les instructions de l'utilisateur restent à la fin.
+    assert prompt.endswith("consignes de l'utilisateur")
+
+
+def test_other_sessions_keep_the_common_prompt(tmp_path):
+    assert _system_prompt(tmp_path, "qwen3:8b") == _system_prompt(
+        tmp_path, "granite4.1:8b"
+    )
+    assert "permission" not in _system_prompt(tmp_path, "qwen3:8b")
