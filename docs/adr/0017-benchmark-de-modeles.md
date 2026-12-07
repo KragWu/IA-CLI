@@ -194,3 +194,7 @@ Essai réel du déchargement (`qwen2.5-coder:7b`) : mémoire libre 9,7 Go, 4,8 G
 ## Première mesure à trois répétitions (2026-12-05)
 
 La mesure annoncée est faite, sur la même machine (processeur seul), en deux lancements : `qwen2.5-coder:7b` 15/15 (médiane 21 s), `qwen3:8b` 15/15 (1 min 43), `mistral` 3/15 (seulement la question sans outil). Elle confirme le constat du 26 novembre avec une vraie médiane, et conforte `qwen2.5-coder:7b` comme modèle proposé par défaut sur ce type de machine. Détail : [fiche de la machine](../mesures/2026-12-portable-ryzen7-4750u-cpu/fiche.md).
+
+## Treize scénarios : le constat change (2026-12-07)
+
+Les cinq scénarios de départ ne suffisaient plus à départager les modèles. Sur les treize actuels (une exécution chacun, même machine), `qwen2.5-coder:7b` réussit 7 fois, contre 10 pour `qwen3.5:4b` et 9 pour `granite4.1:8b` et `lfm2.5:8b`. La conclusion ci-dessus, `qwen2.5-coder:7b` comme meilleur choix, ne vaut que pour les cinq scénarios d'origine. Le modèle proposé par défaut reste inchangé jusqu'à des passes répétées. Détail : [fiche de la machine](../mesures/2026-12-portable-ryzen7-4750u-cpu/fiche.md).

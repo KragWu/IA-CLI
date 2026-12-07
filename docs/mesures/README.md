@@ -10,9 +10,9 @@ Une ligne par machine. Les durées sont des **médianes** d'une exécution de sc
 
 | Machine | Mémoire | Carte graphique (utilisée ?) | Modèle conseillé | Réussite | Durée médiane | Fiche |
 |---|---|---|---|---|---|---|
-| Portable AMD Ryzen 7 PRO 4750U | 13,7 Go | AMD Radeon Pro intégrée, 2 Go (**non**, 100 % CPU) | `qwen2.5-coder:7b` (`qwen3:8b` réussit aussi, médiane 1 min 43) | 15/15 | 21 s | [fiche](2026-12-portable-ryzen7-4750u-cpu/fiche.md) |
+| Portable AMD Ryzen 7 PRO 4750U | 13,7 Go | AMD Radeon Pro intégrée, 2 Go (**non**, 100 % CPU) *provisoire* : `qwen3.5:4b` | 10/13 (une exécution) | 1 min 11 | [fiche](2026-12-portable-ryzen7-4750u-cpu/fiche.md) |
 
-La durée médiane de ce tableau porte sur les 15 exécutions du modèle conseillé. Une ligne *provisoire* vient d'une mesure incomplète : les modèles qu'elle cite ont toutes leurs exécutions, mais d'autres modèles de référence manquent.
+Une ligne *provisoire* vient d'une mesure incomplète : modèles de référence manquants, ou moins de trois répétitions (c'est le cas ici : treize scénarios joués une fois). La fiche donne aussi la mesure à trois répétitions sur les cinq scénarios du socle.
 
 ## Lire une fiche sans se tromper
 

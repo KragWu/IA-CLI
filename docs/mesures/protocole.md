@@ -65,10 +65,10 @@ Sur le dernier point : Ollama garde un modèle chargé quelques minutes après u
 ```bash
 iacli bench --config-dir bench-config \
   --model qwen3:8b --model qwen2.5-coder:7b --model mistral:latest \
-  --repeat 3 --output rapport.json
+  --scenarios S1,S2,S3,S6,S7 --repeat 3 --output rapport.json
 ```
 
-Cela fait 45 exécutions : 3 modèles, 5 scénarios, 3 répétitions. Durée constatée sur processeur seul : **environ 1 h 30 à 2 h**. Avec une carte graphique utilisée, beaucoup moins.
+Cela fait 45 exécutions : 3 modèles, 5 scénarios, 3 répétitions. Ces cinq scénarios forment le **socle** commun à toutes les machines : sans `--scenarios`, `iacli bench` en jouerait douze. Les autres se mesurent à part, dans un second rapport. Durée constatée sur processeur seul : **environ 1 h 30 à 2 h**. Avec une carte graphique utilisée, beaucoup moins.
 
 Au début, `iacli bench` affiche la machine telle qu'il l'a détectée (processeur, mémoire, **carte graphique**, version d'Ollama). Après chaque modèle, il affiche **où Ollama l'a chargé** : `100 % CPU`, `100 % GPU` ou un partage. **Vérifiez ces deux lignes** : une carte graphique présente n'est pas forcément utilisée (pilote manquant, carte intégrée non prise en charge, modèle trop gros pour sa mémoire).
 
