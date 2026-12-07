@@ -179,7 +179,7 @@ Détails de fonctionnement :
   commence par `Code de sortie : N`. La sortie standard et la sortie d'erreur sont tronquées séparément
   (`[sortie tronquée]`) afin qu'une longue sortie n'efface pas l'erreur.
 - **Appel d'outil écrit dans le texte** : certains petits modèles renvoient `{"name":"outil","arguments":{...}}`
-  dans leur réponse (éventuellement plusieurs objets, ou dans un bloc ```` ```json ````) au lieu d'utiliser le mécanisme
+  dans leur réponse (éventuellement plusieurs objets, un tableau `[{…}]`, ou dans un bloc ```` ```json ````) au lieu d'utiliser le mécanisme
   de *tool calling*. IA-CLI reconnaît ce format pour les outils connus et le traite comme un véritable appel d'outil.
   Le format à balises `<tool_call>{"name":"outil","arguments":{...}}</tool_call>` est aussi reconnu ; un outil inconnu
   y reçoit la réponse d'erreur habituelle, et un `arguments` absent vaut `{}` (outil sans paramètre). Une balise n'est

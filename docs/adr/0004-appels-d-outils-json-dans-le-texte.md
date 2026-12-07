@@ -36,6 +36,10 @@ Le parseur a été extrait du graphe dans la PR #31 pour être testé isolément
 
 Le scénario S4 du benchmark a montré que `qwen2.5-coder:7b` répond, sans appel natif, exactement `search_files {"query": "def calculer_remise"}` (trois fois sur trois en rejeu) : ni `"name"`, ni `"arguments"`, donc aucune forme ci-dessus ne s'appliquait, aucun outil n'était exécuté et ce texte devenait la réponse finale. `parse_named_tool_calls` reconnaît cette forme. Garde-fous : le nom doit être celui d'un outil connu, les arguments un objet JSON lu par `raw_decode`, et le message entier ne doit contenir que de tels appels (une phrase qui cite un appel, un appel suivi de prose, un bloc de code markdown restent des réponses). Écarté : accepter l'appel au milieu de prose, qui produirait des faux positifs sur les explications d'usage.
 
+### Ajout du 7 décembre 2026 : un tableau d'appels
+
+`mistral` écrit parfois `[{"name": …, "arguments": …}]`, son format natif sans le jeton qui le ferait reconnaître par Ollama. `parse_tool_calls` accepte les objets dans un tableau, avec les mêmes garde-fous : outils connus seulement, et rien d'autre dans le message.
+
 ## Alternatives écartées
 
 - Expressions régulières : fragiles sur les JSON imbriqués et le markdown dans les arguments (le ticket #21 les évoquait ; l'implémentation a choisi `raw_decode`).
