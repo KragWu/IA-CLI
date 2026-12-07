@@ -78,6 +78,7 @@ def build_control_graph(
     on_agent_timing: AgentTimingCallback | None = None,
     on_thinking: Callable[[str], None] | None = None,
     on_thinking_end: Callable[[], None] | None = None,
+    python_tool_calls: bool = False,
 ):
     """Construit un graphe qui alterne entre le modèle (nœud `agent`) et ses outils (nœud `action`).
 
@@ -93,6 +94,9 @@ def build_control_graph(
     Un modèle créé avec `reasoning=True` (capacité `thinking`, ADR 0020) est appelé en
     streaming : sa réflexion est transmise morceau par morceau à `on_thinking`, puis
     `on_thinking_end` ferme le bloc. Elle n'est pas conservée dans les messages.
+
+    `python_tool_calls` : lire aussi les appels écrits en pseudo-code Python, forme
+    propre à certains modèles (ADR 0023) ; désactivé par défaut.
     """
     if max_iterations < 1:
         raise ValueError("max_iterations doit être supérieur ou égal à 1.")
@@ -102,6 +106,9 @@ def build_control_graph(
     agent_model = model.bind_tools(tools)
     action_node = ToolNode(tools, handle_tool_errors=format_tool_error)
     tool_names = {tool.name for tool in tools}
+    python_tool_parameters = (
+        {tool.name: list(tool.args) for tool in tools} if python_tool_calls else None
+    )
 
     streams_thinking = (
         on_thinking is not None and getattr(model, "reasoning", None) is True
@@ -152,7 +159,9 @@ def build_control_graph(
         finally:
             if on_agent_timing is not None:
                 on_agent_timing(perf_counter() - started)
-        response = normalize_text_tool_call(raw_response, tool_names)
+        response = normalize_text_tool_call(
+            raw_response, tool_names, python_tool_parameters=python_tool_parameters
+        )
         iterations = state.get("tool_iterations", 0)
 
         if isinstance(response, MalformedToolCall):
