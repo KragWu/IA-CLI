@@ -84,6 +84,7 @@ Le rapport JSON est fait pour être publié : il ne contient ni nom de machine n
 - **la carte graphique** si le rapport indique « non détectée » (Linux sans `lspci`, par exemple) ;
 - **le ressenti** : ventilateur bruyant, machine inutilisable pendant la mesure, chauffe ;
 - **les incidents** : une exécution interrompue, une mise à jour d'Ollama pendant la mesure.
+- **les variables d'Ollama** modifiées (`OLLAMA_FLASH_ATTENTION`, `OLLAMA_KV_CACHE_TYPE`, `OLLAMA_VULKAN`…), qui changent durées et mémoire : voir [Régler Ollama](../guides/regler-ollama.md).
 
 ## 5. Transmettre
 
