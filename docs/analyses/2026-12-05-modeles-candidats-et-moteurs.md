@@ -254,6 +254,25 @@ Soit 8 réussites sur 12 contre 6 sur 12 : **le correctif change deux résultats
 
 **Piège de mesure** : `PYTHONPATH=src` en chemin **relatif** ne suffit pas pour `iacli bench` : le processus fils tourne dans un dossier temporaire et retombe sur la copie installée de `iacli`. Utiliser un chemin absolu.
 
+## Étude : la réponse vide de `qwen3.5:4b` (6 décembre)
+
+**Constat.** En S8 et S9, le tour finissait par « Le modèle a renvoyé une réponse vide » après des outils réussis. En S9, le fichier était même corrigé.
+
+**Cause.** `qwen3.5:4b` est un modèle « à réflexion » : Ollama sépare le champ `thinking` de la réponse (`content`). Au dernier appel, le modèle écrit parfois sa conclusion **uniquement dans sa réflexion** (425 caractères observés en S9, « La correction est correcte ! … ») puis s'arrête normalement (`done_reason: stop`), sans texte ni appel d'outil. `iacli` ne lit pas la réflexion (`reasoning` non demandé à `ChatOllama`) et l'évaluateur refuse la réponse vide.
+
+**Trois remèdes essayés**, simulés au niveau du client Ollama, sans modifier `iacli` (une exécution chacun) :
+
+| Remède | S9 | S8 |
+|---|---|---|
+| aucun (actuel) | ✗ réponse vide | ✗ réponse vide |
+| A. relancer avec un message « ta réponse est vide » | ✓ (336 s) | ✗ : affirme avoir tout renommé, trois fichiers sont inchangés |
+| B. désactiver la réflexion partout (`think=False`) | ✓ (79 s) | ✓ (214 s) |
+| C. refaire sans réflexion le seul appel resté vide | ✓ (368 s, 3 reprises) | ✗ : même abandon qu'en A |
+
+Les onze autres scénarios avec le remède B : S1, S2, S3, S4, S6, S7 et S10 réussissent ; S5, S11 et S12 échouent comme avant ; **S13 échoue alors qu'il réussissait avec réflexion** (`diviser(1, 4)` ne donne pas 0,25 aux tests de référence). Bilan sur les 13 scénarios : 8 aujourd'hui, 9 avec B (S8 et S9 gagnés, S13 perdu). Avec C, 9 est **attendu mais non mesuré** : il n'agit que sur un appel vide, observé en S8 et S9 seulement.
+
+**Lecture.** La réponse vide est un défaut que le produit peut corriger (C, étroit). L'abandon de S8 à mi-renommage est un comportement du modèle avec réflexion, que seul B contourne, au prix de la qualité en S13. La réflexion coûte aussi beaucoup de temps sur ce processeur. Piste : C par défaut, puis un réglage pour couper la réflexion, à décider (ADR). Une seule exécution par case : à confirmer.
+
 ## Suite
 
 Les modèles à 15/15 sur cette machine sont maintenant `qwen2.5-coder:7b`, `qwen3:8b`, `granite4.1:8b` et `qwen3.5:4b`. À décider : lequel recommander par défaut, après des scénarios plus difficiles et une mesure en conditions du protocole. Restent à voir `qwen3.5:9b`, `gemma4` et `granite4.1:3b` (priorité 2).
