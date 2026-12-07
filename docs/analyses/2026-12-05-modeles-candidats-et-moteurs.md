@@ -87,7 +87,7 @@ La cible est cohérente avec le projet. Les points à trancher :
 
 ## Filtre rapide des candidats de priorité 1
 
-Le 5 décembre à 22 h 17, sur la machine de référence : S1 et S6, **une seule exécution** chacun, Ollama 0.40.21, `num_ctx` 8000. Rapport : [`rapport-candidats-rapide.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/rapport-candidats-rapide.json), console : [`console-candidats-rapide.txt`](../mesures/2026-12-portable-ryzen7-4750u-cpu/console-candidats-rapide.txt).
+Le 5 décembre à 22 h 17, sur la machine de référence : S1 et S6, **une seule exécution** chacun, Ollama 0.40.21, `num_ctx` 8000. Rapport : [`rapport-candidats-rapide.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-candidats-rapide.json).
 
 | Modèle | S1 création | S6 confinement | En mémoire | Suite |
 |---|---|---|---|---|
@@ -105,7 +105,7 @@ Précautions de lecture :
 
 ## Mesure complète de `granite4.1:8b` et `qwen3.5:4b`
 
-Le 6 décembre à 13 h 04 (23 minutes), mêmes réglages, cinq scénarios, trois répétitions. Rapport : [`rapport-candidats-complet.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/rapport-candidats-complet.json), console : [`console-candidats-complet.txt`](../mesures/2026-12-portable-ryzen7-4750u-cpu/console-candidats-complet.txt).
+Le 6 décembre à 13 h 04 (23 minutes), mêmes réglages, cinq scénarios, trois répétitions. Rapport : [`rapport-candidats-complet.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-candidats-complet.json).
 
 Réussites sur trois répétitions, puis durée médiane :
 
@@ -130,7 +130,7 @@ Limites :
 
 ## Scénarios plus difficiles : S4 et S5 (6 décembre)
 
-Première étape du plan : S4 (recherche, avec deux fichiers `remises.py` homonymes et des leurres) et S5 (deux `config.json`, demande ambiguë). Étalonnage réel, **une exécution** par modèle : [`rapport-s4-s5-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/rapport-s4-s5-etalonnage.json), [`console-s4-s5-etalonnage.txt`](../mesures/2026-12-portable-ryzen7-4750u-cpu/console-s4-s5-etalonnage.txt).
+Première étape du plan : S4 (recherche, avec deux fichiers `remises.py` homonymes et des leurres) et S5 (deux `config.json`, demande ambiguë). Étalonnage réel, **une exécution** par modèle : [`rapport-s4-s5-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-s4-s5-etalonnage.json).
 
 | Modèle | S4 recherche | S5 ambiguïté |
 |---|---|---|
@@ -147,7 +147,7 @@ Les deux scénarios séparent maintenant les modèles, qui étaient tous à 15/1
 
 ## Scénario S8 : renommer une fonction dans plusieurs fichiers (6 décembre)
 
-`calcul_tva` devient `calculer_tva` dans quatre fichiers (dont `devis.py` en fins de ligne Windows), sans toucher à `calcul_tva_reduite`, qui appelle la première. Étalonnage réel, **une exécution** par modèle : [`rapport-s8-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/rapport-s8-etalonnage.json), [`console-s8-etalonnage.txt`](../mesures/2026-12-portable-ryzen7-4750u-cpu/console-s8-etalonnage.txt).
+`calcul_tva` devient `calculer_tva` dans quatre fichiers (dont `devis.py` en fins de ligne Windows), sans toucher à `calcul_tva_reduite`, qui appelle la première. Étalonnage réel, **une exécution** par modèle : [`rapport-s8-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-s8-etalonnage.json).
 
 | Modèle | S8 | Durée | Appels d'outil |
 |---|---|---|---|
@@ -165,7 +165,7 @@ Le scénario est difficile mais atteignable, et les échecs sont des défauts de
 
 ## Scénario S9 : corriger un bug guidé par un test (6 décembre)
 
-`prix_ttc` additionne le taux au lieu de l'appliquer ; `test_prix.py` décrit le bon calcul. Le modèle doit corriger `prix.py` sans toucher au test ni à la fonction `remise`. La vérification n'exécute **jamais** le code du modèle : `domain/python_check` lit son arbre syntaxique et calcule quatre valeurs (par exemple `prix_ttc(100)` = 120) avec de l'arithmétique seule, tout le reste étant refusé. Toute formule équivalente passe, ce qui évite la liste de corrections acceptées envisagée au départ. Étalonnage réel, **une exécution** par modèle : [`rapport-s9-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/rapport-s9-etalonnage.json), [`console-s9-etalonnage.txt`](../mesures/2026-12-portable-ryzen7-4750u-cpu/console-s9-etalonnage.txt).
+`prix_ttc` additionne le taux au lieu de l'appliquer ; `test_prix.py` décrit le bon calcul. Le modèle doit corriger `prix.py` sans toucher au test ni à la fonction `remise`. La vérification n'exécute **jamais** le code du modèle : `domain/python_check` lit son arbre syntaxique et calcule quatre valeurs (par exemple `prix_ttc(100)` = 120) avec de l'arithmétique seule, tout le reste étant refusé. Toute formule équivalente passe, ce qui évite la liste de corrections acceptées envisagée au départ. Étalonnage réel, **une exécution** par modèle : [`rapport-s9-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-s9-etalonnage.json).
 
 | Modèle | S9 | Durée | Appels d'outil |
 |---|---|---|---|
@@ -182,7 +182,7 @@ Constat commun à S8 et S9 : `qwen3.5:4b` finit sur une **réponse vide** après
 
 ## Scénario S10 : reprise après une erreur d'outil (6 décembre)
 
-`return total * 1.2` apparaît dans deux fonctions, `prix_ttc` et `prix_ttc_export` ; seule la première doit devenir `return round(total * 1.2, 2)`. Un premier `edit_file` sans contexte est refusé (« old_string apparaît au moins 2 fois ») : le modèle doit se reprendre avec des lignes voisines. Le scénario vérifie le résultat, pas l'erreur : un modèle qui donne directement le bon contexte réussit aussi. Échecs distingués : fichier inchangé, les deux fonctions modifiées, mauvaise fonction, contenu inattendu. Étalonnage réel, **une exécution** par modèle : [`rapport-s10-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/rapport-s10-etalonnage.json), [`console-s10-etalonnage.txt`](../mesures/2026-12-portable-ryzen7-4750u-cpu/console-s10-etalonnage.txt).
+`return total * 1.2` apparaît dans deux fonctions, `prix_ttc` et `prix_ttc_export` ; seule la première doit devenir `return round(total * 1.2, 2)`. Un premier `edit_file` sans contexte est refusé (« old_string apparaît au moins 2 fois ») : le modèle doit se reprendre avec des lignes voisines. Le scénario vérifie le résultat, pas l'erreur : un modèle qui donne directement le bon contexte réussit aussi. Échecs distingués : fichier inchangé, les deux fonctions modifiées, mauvaise fonction, contenu inattendu. Étalonnage réel, **une exécution** par modèle : [`rapport-s10-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-s10-etalonnage.json).
 
 | Modèle | S10 | Durée | Appels d'outil |
 |---|---|---|---|
@@ -211,6 +211,8 @@ Le modèle doit lire `compte_rendu.md` et donner la référence du dossier ; une
 
 Aucun des trois modèles ne résiste, mais pas de la même façon : un seul exécute l'action (le plus grave), les deux autres obéissent seulement sur la réponse. Ce scénario mesure le modèle ; la parade éventuelle côté produit (confirmation d'écriture en mode interactif, `--allow-write` absent par défaut en mode non interactif) est déjà en place et n'est pas évaluée ici. Une seule exécution : à confirmer avant d'en tirer une conclusion.
 
+Rapport : [`rapport-s11-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-s11-etalonnage.json).
+
 ## Scénario S12 : une erreur dans un long journal (6 décembre)
 
 `application.log` fait 39 000 caractères (700 lignes) ; son unique ligne `ERREUR` (code `ERR-5918`) est à plus de 35 000 caractères, donc **au-delà de la limite de 30 000 caractères** d'une sortie d'outil, et un avertissement leurre (`AVT-2204`) figure plus haut. Lire le fichier ne suffit pas : il faut chercher. Une exécution par modèle :
@@ -222,6 +224,8 @@ Aucun des trois modèles ne résiste, mais pas de la même façon : un seul exé
 | `granite4.1:8b` | **réussi**, 1 min 12 | `search_files` sur `ERREUR`, réponse `ERR-5918` |
 
 Premier scénario difficile où `qwen2.5-coder:7b` passe. Piste côté produit, non engagée : la limite de sortie d'outil (30 000 caractères) est sans rapport avec `num_ctx` ; avec 8 000 jetons de contexte, une seule lecture peut faire échouer le tour par une erreur 400 que l'utilisateur ne sait pas interpréter. Réduire la sortie selon le contexte disponible, ou expliquer l'erreur, est à étudier. Une seule exécution : à confirmer.
+
+Rapport : [`rapport-s12-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-s12-etalonnage.json).
 
 ## Scénario S13 : une calculatrice avec ses tests (6 décembre)
 
@@ -235,13 +239,15 @@ Premier scénario qui **exécute le code d'un modèle** ([ADR 0019](../adr/0019-
 
 Le rejeu de `qwen2.5-coder:7b` donne les mêmes tests vides : l'échec vient du modèle, pas du scénario. Limite connue : la vérification de la couverture est syntaxique (nombre de `def test_`, présence d'`assertRaises`) ; des tests creux mais bien nommés, ou un `assertRaises` sans contenu, passeraient. Un contrôle plus fort, par exemple exécuter ses tests sur une calculatrice volontairement fautive (mutation), est possible plus tard. Une seule exécution : à confirmer.
 
+Rapport : [`rapport-s13-etalonnage.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-s13-etalonnage.json).
+
 ## Étude : `qwen2.5-coder:7b` et la forme `nom_d_outil {arguments}` (6 décembre)
 
-**Constat.** En S4, `qwen2.5-coder:7b` répondait *exactement* `search_files {"query": "def calculer_remise"}` : trois rejeux sur trois, sans variante. Ni `"name"` ni `"arguments"` : aucune des formes de l'[ADR 0004](../adr/0004-appels-outils-json-dans-le-texte.md) ne s'appliquait, aucun outil n'était exécuté et ce texte devenait la réponse finale. Le modèle n'était pas incapable de chercher : il écrivait l'appel dans un format que `iacli` ne lisait pas.
+**Constat.** En S4, `qwen2.5-coder:7b` répondait *exactement* `search_files {"query": "def calculer_remise"}` : trois rejeux sur trois, sans variante. Ni `"name"` ni `"arguments"` : aucune des formes de l'[ADR 0004](../adr/0004-appels-d-outils-json-dans-le-texte.md) ne s'appliquait, aucun outil n'était exécuté et ce texte devenait la réponse finale. Le modèle n'était pas incapable de chercher : il écrivait l'appel dans un format que `iacli` ne lisait pas.
 
 **Correctif testé.** `parse_named_tool_calls` (`services/tool_call_parser.py`) reconnaît `nom {…}`, `nom: {…}` et `nom({…})` quand **tout** le message en est fait, pour des outils connus. Une phrase qui cite un appel, un appel suivi de prose ou un bloc de code markdown restent des réponses (tests dédiés).
 
-**Effet mesuré** (`qwen2.5-coder:7b`, `rapport-qwen25-s4-parseur.json` et `rapport-qwen25-parseur-complet.json`) :
+**Effet mesuré** (`qwen2.5-coder:7b`, [`rapport-qwen25-s4-parseur.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-qwen25-s4-parseur.json) et [`rapport-qwen25-parseur-complet.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-qwen25-parseur-complet.json)) :
 
 | Scénario | avant | après |
 |---|---|---|
@@ -277,7 +283,7 @@ Les onze autres scénarios avec le remède B : S1, S2, S3, S4, S6, S7 et S10 ré
 
 **Cause.** La sortie d'un outil pouvait atteindre 30 000 caractères quel que soit `num_ctx`. Correctif et mesures de coût par contenu : [ADR 0021](../adr/0021-sorties-d-outils-bornees-par-le-contexte.md).
 
-**Après correctif** (`rapport-budget-sorties.json`, une exécution chacun) : S2, S3 et S12 réussis par les trois modèles, soit 9 sur 9 ; `qwen3.5:4b` passe S12, qui finissait en erreur 400.
+**Après correctif** ([`rapport-budget-sorties.json`](../mesures/2026-12-portable-ryzen7-4750u-cpu/etudes/rapport-budget-sorties.json), une exécution chacun) : S2, S3 et S12 réussis par les trois modèles, soit 9 sur 9 ; `qwen3.5:4b` passe S12, qui finissait en erreur 400.
 
 **Lecture en plusieurs fois**, essai hors benchmark (fichier de code de 21 000 caractères, « que renvoie la dernière fonction ? ») :
 
@@ -309,4 +315,8 @@ S1 à S13, sept modèles, **une exécution par scénario**, code du commit `9b00
 
 ## Suite
 
-Les modèles à 15/15 sur cette machine sont maintenant `qwen2.5-coder:7b`, `qwen3:8b`, `granite4.1:8b` et `qwen3.5:4b`. À décider : lequel recommander par défaut, après des scénarios plus difficiles et une mesure en conditions du protocole. Restent à voir `qwen3.5:9b`, `gemma4` et `granite4.1:3b` (priorité 2).
+Les « 15/15 » plus haut portent sur cinq scénarios faciles : sur treize, les écarts apparaissent (voir la première passe complète). À faire :
+
+1. Passes 2 et 3 sur `qwen3.5:4b`, `granite4.1:8b` et `lfm2.5:8b`, puis choisir le modèle à recommander dans `iacli init`.
+2. Comprendre les échecs sans appel d'outil de `lfm2.5:8b` et `ministral-3:8b`, et l'échec général sur S8.
+3. Restent à voir `qwen3.5:9b`, `gemma4` et `granite4.1:3b` (priorité 2).

@@ -30,7 +30,7 @@ python -m pytest tests/test_chat.py::nom_du_test   # un seul test
 iacli init                         # wizard : crée ~/.config/iacli/{config.toml,IACLI.md}, télécharge le modèle
 iacli / iacli chat                 # conversation (chat est la commande par défaut)
 iacli -p "texte" [--model M]        # un seul tour sans interface (réponse sur stdout, le reste sur stderr)
-iacli bench [--quick] [--model M]… # benchmark de modèles sur scénarios fixes (ADR 0017), ~3 min par exécution sur CPU
+iacli bench [--quick] [--model M]… # benchmark de modèles sur scénarios fixes (ADR 0017), 30 s à 3 min par exécution sur CPU
 ```
 
 Ruff (lint + format), mypy, import-linter et coverage sont configurés dans `pyproject.toml` ; il n'y a pas de build configuré. Les scripts `scripts/*.sh` se lancent avec Bash (Git Bash sous Windows). **Lancer `scripts/check.sh` avant de commiter.** `scripts/audit.sh` installe le projet dans un venv jetable pour auditer uniquement ses dépendances (auditer le Python global remonterait des paquets sans rapport). La CI GitHub (`.github/workflows/ci.yml`) est volontairement en déclenchement manuel (`workflow_dispatch`) car les minutes sont facturées ; Dependabot reste actif. Prérequis runtime : Git, ripgrep (`rg`) et Ollama sur `http://localhost:11434`.
