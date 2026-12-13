@@ -1,6 +1,6 @@
 # 0005. Confiner les outils au projet et confirmer les actions dangereuses
 
-- **Statut** : accepté (modes Plan/Auto non réalisés, voir ticket #8)
+- **Statut** : accepté (mode Plan : voir [0025](0025-modes-d-execution.md) ; mode Auto non réalisé, ticket #8)
 - **Date** : 2026-11-23 (décision antérieure, formalisée ici)
 - **Sources** : tickets #8, #11, #12, `src/iacli/infrastructure/workspace_tools.py`, `CLAUDE.md` (« Comportements à connaître »)
 

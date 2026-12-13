@@ -8,6 +8,7 @@ from langchain_core.messages import (
     AIMessage,
     AnyMessage,
     BaseMessage,
+    ToolMessage,
     message_chunk_to_message,
 )
 from langchain_core.tools import BaseTool
@@ -79,6 +80,7 @@ def build_control_graph(
     on_thinking: Callable[[str], None] | None = None,
     on_thinking_end: Callable[[], None] | None = None,
     python_tool_calls: bool = False,
+    tool_refusal: Callable[[str], str | None] | None = None,
 ):
     """Construit un graphe qui alterne entre le modèle (nœud `agent`) et ses outils (nœud `action`).
 
@@ -97,6 +99,9 @@ def build_control_graph(
 
     `python_tool_calls` : lire aussi les appels écrits en pseudo-code Python, forme
     propre à certains modèles (ADR 0023) ; désactivé par défaut.
+
+    `tool_refusal(nom)` est interrogé avant chaque exécution d'outil : un message non nul
+    remplace l'exécution et il est renvoyé au modèle (modes d'exécution, ADR 0025).
     """
     if max_iterations < 1:
         raise ValueError("max_iterations doit être supérieur ou égal à 1.")
@@ -104,8 +109,27 @@ def build_control_graph(
         raise ValueError("max_malformed_retries doit être supérieur ou égal à 1.")
 
     agent_model = model.bind_tools(tools)
-    action_node = ToolNode(tools, handle_tool_errors=format_tool_error)
     tool_names = {tool.name for tool in tools}
+
+    def guard_tool_call(request: Any, execute: Callable[[Any], Any]) -> Any:
+        call = request.tool_call
+        refusal = (
+            tool_refusal(call["name"])
+            if tool_refusal is not None and call["name"] in tool_names
+            else None
+        )
+        if refusal is None:
+            return execute(request)
+        return ToolMessage(
+            content=refusal,
+            name=call["name"],
+            tool_call_id=call["id"],
+            status="error",
+        )
+
+    action_node = ToolNode(
+        tools, handle_tool_errors=format_tool_error, wrap_tool_call=guard_tool_call
+    )
     python_tool_parameters = (
         {tool.name: list(tool.args) for tool in tools} if python_tool_calls else None
     )

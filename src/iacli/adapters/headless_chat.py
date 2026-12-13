@@ -183,6 +183,14 @@ class HeadlessPresenter:
         serialized_arguments = json.dumps(arguments, ensure_ascii=False)
         self._error(f"[iacli] outil> {safe(name)}({safe(serialized_arguments)})")
 
+    def show_tool_refused(self, name: str, reason: str) -> None:
+        call = self._refuse(lambda candidate: candidate == name)
+        if call is not None:
+            call["seconds"] = (
+                0.0  # jamais exécuté : le refus suivant vise l'appel suivant
+            )
+        self._error(f"[iacli] refusé> {safe(name)} ({safe(reason)})")
+
     def show_tool_result(self, name: str) -> None:
         self._error(f"[iacli] outil terminé> {safe(name)}")
 
@@ -268,11 +276,12 @@ class HeadlessPresenter:
                 return call
         return None
 
-    def _refuse(self, matches: Callable[[str], bool]) -> None:
+    def _refuse(self, matches: Callable[[str], bool]) -> dict[str, object] | None:
         self._refused_actions += 1
         call = self._pending_call(matches)
         if call is not None:
             call["accepted"] = False
+        return call
 
     # --- code de sortie -------------------------------------------------------------
 
