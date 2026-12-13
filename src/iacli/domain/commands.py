@@ -10,12 +10,18 @@ from enum import StrEnum
 class SlashCommand:
     name: str
     description: str
+    accepts_arguments: bool = False
 
 
 COMMANDS = (
     SlashCommand("/help", "Affiche la liste des commandes"),
     SlashCommand("/clear", "Efface l'historique de la conversation"),
     SlashCommand("/context", "Affiche l'occupation du contexte du dernier tour"),
+    SlashCommand(
+        "/mode",
+        "Affiche le mode d'exécution ou le change (/mode plan)",
+        accepts_arguments=True,
+    ),
     SlashCommand("/exit", "Termine la conversation"),
     SlashCommand("/quit", "Termine la conversation (comme /exit)"),
 )
@@ -40,14 +46,15 @@ class ParsedInput:
     kind: InputKind
     word: str = ""  # premier mot tel que saisi (vide pour un message)
     command: SlashCommand | None = None  # commande enregistrée désignée par `word`
+    argument: str = ""  # texte qui suit une commande qui en accepte un
 
 
 def parse_input(text: str) -> ParsedInput:
     """Classe une saisie ; c'est la seule règle de reconnaissance des commandes.
 
-    Une commande connue (casse ignorée) doit être seule : avec du texte derrière, y compris
-    sur d'autres lignes, ce n'est ni une commande ni un message, pour ne jamais perdre ce
-    texte en silence. Un mot inconnu de la forme `/nom` n'est une erreur que s'il est seul ;
+    Une commande connue (casse ignorée) doit être seule, sauf si elle accepte un argument :
+    sinon, avec du texte derrière, y compris sur d'autres lignes, ce n'est ni une commande ni
+    un message, pour ne jamais perdre ce texte en silence. Un mot inconnu de la forme `/nom` n'est une erreur que s'il est seul ;
     `/tmp contient quoi ?` ou `/etc/hosts` sont des messages ordinaires."""
     words = text.split(maxsplit=1)
     if not words:
@@ -56,6 +63,8 @@ def parse_input(text: str) -> ParsedInput:
     has_arguments = len(words) > 1
     command = next((c for c in COMMANDS if c.name == word.casefold()), None)
     if command is not None:
+        if has_arguments and command.accepts_arguments:
+            return ParsedInput(InputKind.COMMAND, word, command, words[1].strip())
         kind = InputKind.COMMAND_WITH_ARGUMENTS if has_arguments else InputKind.COMMAND
         return ParsedInput(kind, word, command)
     if not has_arguments and _COMMAND_WORD.fullmatch(word):

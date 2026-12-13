@@ -11,6 +11,7 @@ from iacli.adapters.cli_chat import RESPONSE_MARGIN, CliChatPresenter
 from iacli.adapters.cli_presenter import CliPresenter
 from iacli.domain.commands import COMMANDS
 from iacli.domain.config import OllamaSettings, resolve_newline
+from iacli.domain.execution_mode import ExecutionMode
 from iacli.domain.status import PromptStatus
 from iacli.infrastructure.configuration import FileConfigurationGateway
 from iacli.infrastructure.history import FileHistoryStore
@@ -59,6 +60,7 @@ def handle_chat(args: argparse.Namespace) -> int | None:
     CliPresenter().report_progress("Chargement des bibliothèques du chat…")
 
     prompt = getattr(args, "prompt", None)
+    mode = ExecutionMode(getattr(args, "mode", None) or ExecutionMode.INTERACTIVE)
     use_tui = getattr(args, "tui", False)
     if use_tui and not (sys.stdin.isatty() and sys.stdout.isatty()):
         # Avant toute lecture de la configuration ou tout appel à Ollama.
@@ -151,6 +153,7 @@ def handle_chat(args: argparse.Namespace) -> int | None:
             allow_write=getattr(args, "allow_write", False),
             allow_shell=getattr(args, "allow_shell", False),
             output_format=getattr(args, "output_format", "text"),
+            mode=mode,
         )
     history_path = (
         configuration.directory / "history" if configuration.chat.save_history else None
@@ -165,6 +168,7 @@ def handle_chat(args: argparse.Namespace) -> int | None:
                 tools_factory=tools_factory,
                 context_limit=num_ctx,
                 history_path=history_path,
+                mode=mode,
             )
         )
         return None
@@ -176,6 +180,7 @@ def handle_chat(args: argparse.Namespace) -> int | None:
         presenter=create_chat_presenter(history_path),
         tools_factory=tools_factory,
         context_limit=num_ctx,
+        mode=mode,
     )
     return None
 
@@ -324,6 +329,7 @@ def run_headless(
     allow_write: bool = False,
     allow_shell: bool = False,
     output_format: "OutputFormat" = "text",
+    mode: ExecutionMode = ExecutionMode.INTERACTIVE,
 ) -> int:
     """Traite `prompt` en un seul tour sans interface et renvoie le code de sortie.
 
@@ -343,6 +349,7 @@ def run_headless(
         presenter=presenter,
         tools_factory=tools_factory,
         context_limit=context_limit,
+        mode=mode,
     )
     session.start()
     session.handle(prompt)
@@ -358,6 +365,7 @@ def create_tui_app(
     tools_factory: ToolsFactory,
     context_limit: int | None,
     history_path: Path | None = None,
+    mode: ExecutionMode = ExecutionMode.INTERACTIVE,
 ) -> "ChatApp":
     """Application Textual (option `--tui`), câblée avec la session de chat."""
     from iacli.adapters.terminal_render import render_diff, render_markdown
@@ -373,6 +381,7 @@ def create_tui_app(
             presenter=presenter,
             tools_factory=tools_factory,
             context_limit=context_limit,
+            mode=mode,
         )
 
     return ChatApp(
@@ -447,6 +456,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Modèle Ollama de ce lancement (remplace celui de config.toml)",
     )
     parser.add_argument(
+        "--mode",
+        choices=tuple(ExecutionMode),
+        default=None,
+        help="Mode d'exécution : interactive (défaut) ou plan (lecture seule)",
+    )
+    parser.add_argument(
         "--allow-write",
         action="store_true",
         default=False,
@@ -503,6 +518,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--model",
         default=argparse.SUPPRESS,
         help="Modèle Ollama de ce lancement (remplace celui de config.toml)",
+    )
+    chat_parser.add_argument(
+        "--mode",
+        choices=tuple(ExecutionMode),
+        default=argparse.SUPPRESS,
+        help="Mode d'exécution : interactive (défaut) ou plan (lecture seule)",
     )
     chat_parser.add_argument(
         "--allow-write",
@@ -664,6 +685,8 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error(
             "--model ne s'applique qu'à la conversation (iacli ou iacli chat)."
         )
+    if args.command in ("init", "bench") and args.mode:
+        parser.error("--mode ne s'applique qu'à la conversation (iacli ou iacli chat).")
     for option, allowed in (
         ("--allow-write", args.allow_write),
         ("--allow-shell", args.allow_shell),
@@ -672,6 +695,8 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
             parser.error(
                 f"{option} exige -p : sans -p, les confirmations sont interactives."
             )
+        if allowed and args.mode == ExecutionMode.PLAN:
+            parser.error(f"{option} est incompatible avec --mode plan (lecture seule).")
     if args.output_format != "text" and args.prompt is None:
         parser.error("--output-format exige -p : il décrit la sortie d'un seul tour.")
     if args.prompt is not None:

@@ -93,8 +93,8 @@ Redirigée (tube, fichier), la saisie se limite à une ligne lue sur l'entrée s
 
 - `/exit` ou `/quit` (insensible à la casse) ferme la conversation.
 - `/help` liste les commandes ; `/clear` efface l'historique (les instructions sont conservées) ; `/context` rappelle
-  l'occupation du contexte au dernier tour mesuré (après un tour réussi sans mesure d'Ollama, la barre d'état et `/context`
-  l'oublient plutôt que d'afficher un chiffre périmé ; un tour annulé par `Ctrl+C` ne rapporte aucune mesure). Les commandes n'ont pas d'argument : une commande connue suivie de texte (`/clear et une question`, même sur une autre
+  l'occupation du contexte au dernier tour mesuré ; `/mode` affiche ou change le [mode d'exécution](#modes-dexécution) (après un tour réussi sans mesure d'Ollama, la barre d'état et `/context`
+  l'oublient plutôt que d'afficher un chiffre périmé ; un tour annulé par `Ctrl+C` ne rapporte aucune mesure). Seule `/mode` accepte un argument : une autre commande connue suivie de texte (`/clear et une question`, même sur une autre
   ligne) est refusée avec une erreur, et rien n'est exécuté ni envoyé, pour ne jamais perdre une saisie en silence. Un mot
   de la forme `/nom` inconnu, **seul**, est aussi une erreur ; suivi de texte (`/tmp contient quoi ?`) ou sous forme de
   chemin (`/etc/hosts`), c'est un message normal. La coloration de la saisie suit la même règle (rouge = refusé).
@@ -104,6 +104,18 @@ Redirigée (tube, fichier), la saisie se limite à une ligne lue sur l'entrée s
 
 L'historique de la conversation est conservé en mémoire pendant la session uniquement ; il n'est pas enregistré sur le
 disque.
+
+### Modes d'exécution
+
+| Mode | Lancement | Écritures et commandes shell |
+|---|---|---|
+| `interactive` (défaut) | `iacli` | chaque action demande confirmation |
+| `plan` | `iacli --mode plan` | **jamais exécutées** : seuls `read_file`, `list_files` et `search_files` fonctionnent |
+
+En cours de conversation, `/mode` affiche le mode et `/mode plan` ou `/mode interactive` le change ; `/clear` le conserve.
+Le mode n'est pas enregistré dans `config.toml`. En mode Plan, un appel interdit s'affiche `refusé> write_file (mode Plan)`
+sans diff ni question, et le modèle est invité à décrire les modifications prévues. `--mode plan` s'utilise aussi avec `-p` ;
+il est incompatible avec `--allow-write` et `--allow-shell`.
 
 ### Interface Textual (expérimentale)
 
@@ -285,7 +297,7 @@ Chaque action acceptée est écrite **en entier** sur la sortie d'erreur (le dif
    "error": null, "cancelled": false}
   ```
 
-  `thinking` est la réflexion du modèle (ses 4 000 derniers caractères), distincte de `response` ; `null` sans réflexion. En mode texte comme JSON, elle est aussi écrite au fil de l'eau sur la sortie d'erreur. `null` signifie « non mesuré » (par exemple `context` quand Ollama ne renvoie rien). Les valeurs d'arguments de plus de 200 caractères sont tronquées ; `accepted` vaut `false` pour une action refusée faute de `--allow-*`. Le JSON est en ASCII (le reste est échappé) : la réponse y est intacte, caractères de contrôle compris, à neutraliser avant de l'afficher. Le code de sortie du processus est aussi dans `exit_code`.
+  `thinking` est la réflexion du modèle (ses 4 000 derniers caractères), distincte de `response` ; `null` sans réflexion. En mode texte comme JSON, elle est aussi écrite au fil de l'eau sur la sortie d'erreur. `null` signifie « non mesuré » (par exemple `context` quand Ollama ne renvoie rien). Les valeurs d'arguments de plus de 200 caractères sont tronquées ; `accepted` vaut `false` pour une action refusée (faute de `--allow-*`, ou par le mode Plan). Le JSON est en ASCII (le reste est échappé) : la réponse y est intacte, caractères de contrôle compris, à neutraliser avant de l'afficher. Le code de sortie du processus est aussi dans `exit_code`.
 - Il n'y a pas de délai maximal intégré : l'annulation est coopérative et ne coupe pas un appel au modèle en cours. Pour borner la durée, utilisez l'extérieur, par exemple `timeout 300 iacli -p "…"`. Sur un processeur sans carte graphique, un tour peut durer plusieurs minutes.
 - `-p` n'est pas accepté avec `--tui` ni avec `iacli init`.
 

@@ -145,6 +145,9 @@ class CliChatPresenter:
         serialized_arguments = json.dumps(arguments, ensure_ascii=False)
         self._emit(f"outil> {safe(name)}({safe(serialized_arguments)})")
 
+    def show_tool_refused(self, name: str, reason: str) -> None:
+        self._emit(f"refusé> {safe(name)} ({safe(reason)})")
+
     def show_tool_result(self, name: str) -> None:
         self._emit(f"outil terminé> {safe(name)}")
 

@@ -15,6 +15,11 @@ from langchain_core.messages import (
 )
 
 from iacli.domain.commands import COMMANDS, InputKind, SlashCommand, parse_input
+from iacli.domain.execution_mode import (
+    MODE_DESCRIPTIONS,
+    ExecutionMode,
+    tool_refusal,
+)
 from iacli.domain.model_profiles import (
     system_prompt_addendum,
     writes_python_tool_calls,
@@ -57,7 +62,8 @@ class ChatSession:
 
     `model` doit supporter `bind_tools` (ex. `ChatOllama`). `workspace` est le projet
     courant, `instructions` le contenu d'`IACLI.md` ajouté à l'invite système et
-    `context_limit` la fenêtre de contexte en tokens (None : pas d'affichage).
+    `context_limit` la fenêtre de contexte en tokens (None : pas d'affichage). `mode` est le
+    mode d'exécution de départ (ADR 0025), que `/mode` change en cours de session.
     """
 
     def __init__(
@@ -70,8 +76,10 @@ class ChatSession:
         presenter: ChatPresenter,
         tools_factory: ToolsFactory,
         context_limit: int | None = None,
+        mode: ExecutionMode = ExecutionMode.INTERACTIVE,
     ) -> None:
         self._presenter = presenter
+        self._mode = mode
         self._workspace = workspace
         self._model_name = model_name
         self._context_limit = context_limit
@@ -92,6 +100,7 @@ class ChatSession:
             on_thinking=presenter.show_thinking,
             on_thinking_end=presenter.end_thinking,
             python_tool_calls=writes_python_tool_calls(model_name),
+            tool_refusal=self._refuse_tool,
         )
         # Historique de la conversation conservé en mémoire pour toute la session ; la session ne
         # l'écrit jamais sur disque. (Seule la saisie de l'utilisateur peut l'être, par l'adapter
@@ -141,6 +150,31 @@ class ChatSession:
     def start(self) -> None:
         """Affiche l'en-tête de la conversation."""
         self._presenter.start(self._workspace, self._model_name)
+        if self._mode is not ExecutionMode.INTERACTIVE:
+            self._show_mode()
+
+    def _show_mode(self) -> None:
+        self._presenter.show_notice(
+            f"mode> {self._mode} : {MODE_DESCRIPTIONS[self._mode]}"
+        )
+
+    def _refuse_tool(self, name: str) -> str | None:
+        refusal = tool_refusal(self._mode, name)
+        if refusal is not None:
+            self._presenter.show_tool_refused(name, f"mode {self._mode.title()}")
+        return refusal
+
+    def _change_mode(self, argument: str) -> None:
+        if argument:
+            try:
+                self._mode = ExecutionMode(argument.casefold())
+            except ValueError:
+                choices = ", ".join(ExecutionMode)
+                self._presenter.show_error(
+                    f"Mode inconnu : {argument}. Modes disponibles : {choices}."
+                )
+                return
+        self._show_mode()
 
     def cancel(self) -> bool:
         """Demande l'arrêt du tour en cours, à la prochaine étape du graphe.
@@ -185,9 +219,9 @@ class ChatSession:
                 "le reste de la saisie n'a pas été envoyé."
             )
             return True
-        return self._handle_command(command)
+        return self._handle_command(command, parsed.argument)
 
-    def _handle_command(self, command: SlashCommand) -> bool:
+    def _handle_command(self, command: SlashCommand, argument: str = "") -> bool:
         presenter = self._presenter
         if command.name in {"/exit", "/quit"}:
             return False
@@ -198,6 +232,8 @@ class ChatSession:
             self._last_context_tokens = None
             presenter.clear_context_usage()
             presenter.show_notice("Historique effacé")
+        elif command.name == "/mode":
+            self._change_mode(argument)
         elif command.name == "/context":
             if self._context_limit is None or self._last_context_tokens is None:
                 presenter.show_notice("contexte> aucune mesure pour l'instant")
@@ -262,6 +298,7 @@ def run_chat(
     presenter: ConsolePresenter,
     tools_factory: ToolsFactory,
     context_limit: int | None = None,
+    mode: ExecutionMode = ExecutionMode.INTERACTIVE,
 ) -> None:
     """Boucle de conversation console : une saisie lue sur le presenter, un tour par message.
 
@@ -276,6 +313,7 @@ def run_chat(
         presenter=presenter,
         tools_factory=tools_factory,
         context_limit=context_limit,
+        mode=mode,
     )
     session.start()
     while True:
