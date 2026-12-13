@@ -29,6 +29,11 @@ SHELL_REFUSAL = (
     "Exécution de la commande refusée (mode non interactif, sans --allow-shell ; "
     "l'utilisateur doit relancer avec cette option)."
 )
+# En mode Auto, seule une commande de la liste noire demande une confirmation.
+DENYLIST_REFUSAL = (
+    "Exécution de la commande refusée (commande de la liste noire du mode Auto, et "
+    "personne ne peut la confirmer en mode non interactif)."
+)
 
 EXIT_SUCCESS = 0
 EXIT_ERROR = 1
@@ -98,7 +103,9 @@ class HeadlessPresenter:
         allow_shell: bool = False,
         output_format: OutputFormat = "text",
         write_fn: Callable[[str], None] = _write_to_stderr,
+        auto_mode: bool = False,
     ) -> None:
+        self._auto_mode = auto_mode
         self._write_error = write_fn
         self._thinking = False
         self._thoughts: list[str] = []
@@ -237,6 +244,18 @@ class HeadlessPresenter:
     def stop_progress(self) -> None:
         return None
 
+    # --- mode Auto : trace de ce qui est fait sans confirmation ---------------------
+
+    def show_auto_approved_write(self, path: str, diff: str) -> None:
+        self._error(f"[iacli] Écriture acceptée (mode Auto) : {safe(path)}")
+        self._error(safe(diff))
+
+    def show_auto_approved_command(self, command: str, workspace: Path) -> None:
+        self._error(
+            f"[iacli] Commande acceptée (mode Auto) dans {safe(str(workspace))} : "
+            f"{safe(command)}"
+        )
+
     # --- confirmations : refus ------------------------------------------------------
 
     def confirm_file_write(self, path: str, diff: str) -> bool:
@@ -259,10 +278,12 @@ class HeadlessPresenter:
             )
             return True
         self._refuse(lambda name: name == "run_shell")
-        self._error(
-            f"[iacli] Commande refusée (mode non interactif, --allow-shell pour "
-            f"l'autoriser) : {safe(command)}"
+        cause = (
+            "liste noire du mode Auto, personne pour confirmer"
+            if self._auto_mode
+            else "mode non interactif, --allow-shell pour l'autoriser"
         )
+        self._error(f"[iacli] Commande refusée ({cause}) : {safe(command)}")
         return False
 
     # --- appels d'outils du rapport JSON --------------------------------------------

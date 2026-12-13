@@ -12,11 +12,15 @@ class ExecutionMode(StrEnum):
 
     INTERACTIVE = "interactive"  # écritures et commandes après confirmation
     PLAN = "plan"  # lecture seule
+    AUTO = "auto"  # sans confirmation, sauf liste noire (ADR 0026)
 
 
 MODE_DESCRIPTIONS = {
     ExecutionMode.INTERACTIVE: "confirmation avant chaque écriture ou commande",
     ExecutionMode.PLAN: "lecture seule, aucune écriture ni commande shell",
+    ExecutionMode.AUTO: (
+        "écritures et commandes sans confirmation, sauf commandes de la liste noire"
+    ),
 }
 
 

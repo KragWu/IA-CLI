@@ -175,10 +175,11 @@ def test_chat_builds_tools_through_injected_factory_with_presenter_callbacks(
         created.append((workspace, confirm_write, confirm_shell, on_timing))
         return []
 
-    prompts = iter(["/exit"])
+    answers = iter(["/exit", "o", "n"])
+    output: list[str] = []
     presenter = CliChatPresenter(
-        input_fn=lambda _prompt: next(prompts),
-        output_fn=lambda _line: None,
+        input_fn=lambda _prompt: next(answers),
+        output_fn=output.append,
     )
 
     run_chat(
@@ -190,14 +191,14 @@ def test_chat_builds_tools_through_injected_factory_with_presenter_callbacks(
         tools_factory=tools_factory,
     )
 
-    assert created == [
-        (
-            tmp_path,
-            presenter.confirm_file_write,
-            presenter.confirm_shell_command,
-            presenter.show_action_timing,
-        )
-    ]
+    [(workspace, confirm_write, confirm_shell, on_timing)] = created
+    assert workspace == tmp_path
+    assert on_timing == presenter.show_action_timing
+    # En mode interactif, la session transmet les confirmations au presenter.
+    assert confirm_write("a.txt", "+a") is True
+    assert confirm_shell("echo a", tmp_path) is False
+    assert any("a.txt" in line for line in output)
+    assert any("echo a" in line for line in output)
 
 
 def _handle_chat_with_capabilities(

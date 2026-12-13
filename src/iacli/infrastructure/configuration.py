@@ -5,6 +5,7 @@ from pathlib import Path
 
 from iacli.domain.config import (
     DEFAULT_NUM_CTX,
+    AutoSettings,
     ChatSettings,
     ConfigurationState,
     EndOfLine,
@@ -32,6 +33,11 @@ end_of_line = "auto"
 # (flèches haut et bas entre deux sessions). Désactivé par défaut : un secret collé
 # dans le chat resterait sur le disque.
 save_history = false
+
+[auto]
+# Mode Auto (`--mode auto`) : commandes shell qui redemandent une confirmation, en plus de
+# la liste noire intégrée. Exemple : ["terraform destroy", "npm publish"]
+shell_denylist = []
 """
 
 # Contenu initial de `IACLI.md`, injecté dans l'invite système du chat.
@@ -49,10 +55,11 @@ _DEFAULT_OLLAMA = {
     "model": "qwen2.5-coder:7b",
 }
 # Valeurs renvoyées quand `config.toml` est illisible (`num_ctx` ajouté à part).
-_DEFAULTS: dict[str, str | int | bool] = {
+_DEFAULTS: dict[str, str | int | bool | tuple[str, ...]] = {
     **_DEFAULT_OLLAMA,
     "end_of_line": EndOfLine.AUTO.value,
     "save_history": False,
+    "shell_denylist": (),
 }
 
 
@@ -74,20 +81,25 @@ class FileConfigurationGateway:
             instructions_path.write_text(DEFAULT_INSTRUCTIONS, encoding="utf-8")
 
         values, warnings = self._load_values(config_path)
+        num_ctx = values["num_ctx"]
+        assert isinstance(num_ctx, int)
         settings = OllamaSettings(
             base_url=str(values["base_url"]).rstrip("/"),
             registry_url=str(values["registry_url"]).rstrip("/"),
             default_model=str(values["model"]),
-            num_ctx=int(values["num_ctx"]),
+            num_ctx=num_ctx,
         )
         files = FileSettings(end_of_line=EndOfLine(str(values["end_of_line"])))
         chat = ChatSettings(save_history=bool(values["save_history"]))
-        return ConfigurationState(target, settings, tuple(warnings), files, chat)
+        denylist = values["shell_denylist"]
+        assert isinstance(denylist, tuple)
+        auto = AutoSettings(shell_denylist=denylist)
+        return ConfigurationState(target, settings, tuple(warnings), files, chat, auto)
 
     @staticmethod
     def _load_values(
         config_path: Path,
-    ) -> tuple[dict[str, str | int | bool], list[str]]:
+    ) -> tuple[dict[str, str | int | bool | tuple[str, ...]], list[str]]:
         """Valide les sections [ollama] et [files] ; renvoie (valeurs, avertissements).
 
         À la première erreur, toutes les valeurs par défaut sont renvoyées avec le message d'erreur."""
@@ -99,7 +111,7 @@ class FileConfigurationGateway:
             ollama = document.get("ollama", {})
             if not isinstance(ollama, dict):
                 raise ValueError("La section [ollama] doit être une table TOML.")
-            values: dict[str, str | int | bool] = {}
+            values: dict[str, str | int | bool | tuple[str, ...]] = {}
             for key, default in _DEFAULT_OLLAMA.items():
                 value = ollama.get(key, default)
                 if not isinstance(value, str) or not value.strip():
@@ -136,6 +148,18 @@ class FileConfigurationGateway:
                     "La valeur chat.save_history doit être un booléen (true ou false)."
                 )
             values["save_history"] = save_history
+            auto = document.get("auto", {})
+            if not isinstance(auto, dict):
+                raise ValueError("La section [auto] doit être une table TOML.")
+            denylist = auto.get("shell_denylist", [])
+            if not isinstance(denylist, list) or not all(
+                isinstance(entry, str) and entry.strip() for entry in denylist
+            ):
+                raise ValueError(
+                    "La valeur auto.shell_denylist doit être une liste de chaînes non "
+                    "vides."
+                )
+            values["shell_denylist"] = tuple(entry.strip() for entry in denylist)
         except (OSError, tomllib.TOMLDecodeError, ValueError) as error:
             return {**_DEFAULTS, "num_ctx": DEFAULT_NUM_CTX}, [str(error)]
         return values, []

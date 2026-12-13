@@ -1,5 +1,6 @@
 """Cas d'usage du chat interactif, piloté par le graphe LangGraph de `agent_graph`."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from threading import Event, Lock
@@ -24,6 +25,7 @@ from iacli.domain.model_profiles import (
     system_prompt_addendum,
     writes_python_tool_calls,
 )
+from iacli.domain.shell_denylist import denied_command
 from iacli.domain.status import format_tokens
 from iacli.services.agent_graph import AgentState, build_control_graph
 from iacli.services.ports import ChatPresenter, ConsolePresenter, ToolsFactory
@@ -64,6 +66,7 @@ class ChatSession:
     courant, `instructions` le contenu d'`IACLI.md` ajouté à l'invite système et
     `context_limit` la fenêtre de contexte en tokens (None : pas d'affichage). `mode` est le
     mode d'exécution de départ (ADR 0025), que `/mode` change en cours de session.
+    `shell_denylist` complète la liste noire du mode Auto (ADR 0026).
     """
 
     def __init__(
@@ -77,16 +80,18 @@ class ChatSession:
         tools_factory: ToolsFactory,
         context_limit: int | None = None,
         mode: ExecutionMode = ExecutionMode.INTERACTIVE,
+        shell_denylist: Sequence[str] = (),
     ) -> None:
         self._presenter = presenter
         self._mode = mode
+        self._shell_denylist = tuple(shell_denylist)
         self._workspace = workspace
         self._model_name = model_name
         self._context_limit = context_limit
         tools = tools_factory(
             workspace,
-            presenter.confirm_file_write,
-            presenter.confirm_shell_command,
+            self._confirm_file_write,
+            self._confirm_shell_command,
             presenter.show_action_timing,
         )
         self._graph = build_control_graph(
@@ -163,6 +168,23 @@ class ChatSession:
         if refusal is not None:
             self._presenter.show_tool_refused(name, f"mode {self._mode.title()}")
         return refusal
+
+    def _confirm_file_write(self, path: str, diff: str) -> bool:
+        if self._mode is ExecutionMode.AUTO:
+            self._presenter.show_auto_approved_write(path, diff)
+            return True
+        return self._presenter.confirm_file_write(path, diff)
+
+    def _confirm_shell_command(self, command: str, workspace: Path) -> bool:
+        if self._mode is ExecutionMode.AUTO:
+            rule = denied_command(command, self._shell_denylist)
+            if rule is None:
+                self._presenter.show_auto_approved_command(command, workspace)
+                return True
+            self._presenter.show_notice(
+                f"auto> commande de la liste noire ({rule}) : confirmation requise"
+            )
+        return self._presenter.confirm_shell_command(command, workspace)
 
     def _change_mode(self, argument: str) -> None:
         if argument:
@@ -299,6 +321,7 @@ def run_chat(
     tools_factory: ToolsFactory,
     context_limit: int | None = None,
     mode: ExecutionMode = ExecutionMode.INTERACTIVE,
+    shell_denylist: Sequence[str] = (),
 ) -> None:
     """Boucle de conversation console : une saisie lue sur le presenter, un tour par message.
 
@@ -314,6 +337,7 @@ def run_chat(
         tools_factory=tools_factory,
         context_limit=context_limit,
         mode=mode,
+        shell_denylist=shell_denylist,
     )
     session.start()
     while True:
