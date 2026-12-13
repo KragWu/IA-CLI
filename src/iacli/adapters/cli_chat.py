@@ -231,6 +231,16 @@ class CliChatPresenter:
                 self._progress_stream.flush()
             frame = (frame + 1) % len(frames)
 
+    def show_auto_approved_write(self, path: str, diff: str) -> None:
+        diff = safe(diff)
+        self._emit(f"auto> écriture de {safe(path)}")
+        self._emit(
+            _render_or_plain(self._render_diff, diff) if self._render_diff else diff
+        )
+
+    def show_auto_approved_command(self, command: str, workspace: Path) -> None:
+        self._emit(f"auto> commande dans {safe(str(workspace))} : {safe(command)}")
+
     def confirm_file_write(self, path: str, diff: str) -> bool:
         """Suspend l'animation, montre le diff et demande confirmation (refus par défaut)."""
         self.stop_progress()

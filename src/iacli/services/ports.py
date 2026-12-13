@@ -163,6 +163,14 @@ class ChatPresenter(Protocol):
 
     def stop_progress(self) -> None: ...
 
+    def show_auto_approved_write(self, path: str, diff: str) -> None:
+        """Affiche le diff d'une écriture faite sans confirmation (mode Auto)."""
+        ...
+
+    def show_auto_approved_command(self, command: str, workspace: Path) -> None:
+        """Affiche une commande exécutée sans confirmation (mode Auto)."""
+        ...
+
     def confirm_file_write(self, path: str, diff: str) -> bool:
         """Affiche le diff et renvoie True si l'utilisateur accepte l'écriture."""
         ...

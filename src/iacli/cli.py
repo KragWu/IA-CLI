@@ -136,7 +136,11 @@ def handle_chat(args: argparse.Namespace) -> int | None:
     workspace = Path.cwd().resolve()
     if prompt is not None:
         # Mode non interactif (ADR 0018) : un seul tour, la réponse sur la sortie standard.
-        from iacli.adapters.headless_chat import SHELL_REFUSAL, WRITE_REFUSAL
+        from iacli.adapters.headless_chat import (
+            DENYLIST_REFUSAL,
+            SHELL_REFUSAL,
+            WRITE_REFUSAL,
+        )
 
         return run_headless(
             model,
@@ -147,13 +151,16 @@ def handle_chat(args: argparse.Namespace) -> int | None:
             tools_factory=partial(
                 tools_factory,
                 write_refusal=WRITE_REFUSAL,
-                shell_refusal=SHELL_REFUSAL,
+                shell_refusal=(
+                    DENYLIST_REFUSAL if mode is ExecutionMode.AUTO else SHELL_REFUSAL
+                ),
             ),
             context_limit=num_ctx,
             allow_write=getattr(args, "allow_write", False),
             allow_shell=getattr(args, "allow_shell", False),
             output_format=getattr(args, "output_format", "text"),
             mode=mode,
+            shell_denylist=configuration.auto.shell_denylist,
         )
     history_path = (
         configuration.directory / "history" if configuration.chat.save_history else None
@@ -169,6 +176,7 @@ def handle_chat(args: argparse.Namespace) -> int | None:
                 context_limit=num_ctx,
                 history_path=history_path,
                 mode=mode,
+                shell_denylist=configuration.auto.shell_denylist,
             )
         )
         return None
@@ -181,6 +189,7 @@ def handle_chat(args: argparse.Namespace) -> int | None:
         tools_factory=tools_factory,
         context_limit=num_ctx,
         mode=mode,
+        shell_denylist=configuration.auto.shell_denylist,
     )
     return None
 
@@ -330,6 +339,7 @@ def run_headless(
     allow_shell: bool = False,
     output_format: "OutputFormat" = "text",
     mode: ExecutionMode = ExecutionMode.INTERACTIVE,
+    shell_denylist: tuple[str, ...] = (),
 ) -> int:
     """Traite `prompt` en un seul tour sans interface et renvoie le code de sortie.
 
@@ -339,7 +349,10 @@ def run_headless(
     from iacli.services.chat import ChatSession
 
     presenter = HeadlessPresenter(
-        allow_write=allow_write, allow_shell=allow_shell, output_format=output_format
+        allow_write=allow_write,
+        allow_shell=allow_shell,
+        output_format=output_format,
+        auto_mode=mode is ExecutionMode.AUTO,
     )
     session = ChatSession(
         model,
@@ -350,6 +363,7 @@ def run_headless(
         tools_factory=tools_factory,
         context_limit=context_limit,
         mode=mode,
+        shell_denylist=shell_denylist,
     )
     session.start()
     session.handle(prompt)
@@ -366,6 +380,7 @@ def create_tui_app(
     context_limit: int | None,
     history_path: Path | None = None,
     mode: ExecutionMode = ExecutionMode.INTERACTIVE,
+    shell_denylist: tuple[str, ...] = (),
 ) -> "ChatApp":
     """Application Textual (option `--tui`), câblée avec la session de chat."""
     from iacli.adapters.terminal_render import render_diff, render_markdown
@@ -382,6 +397,7 @@ def create_tui_app(
             tools_factory=tools_factory,
             context_limit=context_limit,
             mode=mode,
+            shell_denylist=shell_denylist,
         )
 
     return ChatApp(
@@ -432,6 +448,12 @@ def create_chat_presenter(history_path: Path | None) -> CliChatPresenter:
     return presenter
 
 
+_MODE_HELP = (
+    "Mode d'exécution : interactive (défaut), plan (lecture seule) ou auto "
+    "(sans confirmation, sauf liste noire)"
+)
+
+
 def build_parser() -> argparse.ArgumentParser:
     """Construit le parser d'arguments de la CLI."""
     parser = argparse.ArgumentParser(
@@ -459,7 +481,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--mode",
         choices=tuple(ExecutionMode),
         default=None,
-        help="Mode d'exécution : interactive (défaut) ou plan (lecture seule)",
+        help=_MODE_HELP,
     )
     parser.add_argument(
         "--allow-write",
@@ -523,7 +545,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--mode",
         choices=tuple(ExecutionMode),
         default=argparse.SUPPRESS,
-        help="Mode d'exécution : interactive (défaut) ou plan (lecture seule)",
+        help=_MODE_HELP,
     )
     chat_parser.add_argument(
         "--allow-write",
@@ -697,6 +719,9 @@ def parse_arguments(argv: list[str] | None = None) -> argparse.Namespace:
             )
         if allowed and args.mode == ExecutionMode.PLAN:
             parser.error(f"{option} est incompatible avec --mode plan (lecture seule).")
+        if allowed and args.mode == ExecutionMode.AUTO:
+            # --allow-shell passerait outre la liste noire.
+            parser.error(f"{option} est inutile et refusé avec --mode auto.")
     if args.output_format != "text" and args.prompt is None:
         parser.error("--output-format exige -p : il décrit la sortie d'un seul tour.")
     if args.prompt is not None:

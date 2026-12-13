@@ -111,11 +111,29 @@ disque.
 |---|---|---|
 | `interactive` (défaut) | `iacli` | chaque action demande confirmation |
 | `plan` | `iacli --mode plan` | **jamais exécutées** : seuls `read_file`, `list_files` et `search_files` fonctionnent |
+| `auto` | `iacli --mode auto` | exécutées **sans confirmation**, sauf commandes de la liste noire |
 
-En cours de conversation, `/mode` affiche le mode et `/mode plan` ou `/mode interactive` le change ; `/clear` le conserve.
+En cours de conversation, `/mode` affiche le mode et `/mode plan`, `/mode auto` ou `/mode interactive` le change ; `/clear` le conserve.
 Le mode n'est pas enregistré dans `config.toml`. En mode Plan, un appel interdit s'affiche `refusé> write_file (mode Plan)`
 sans diff ni question, et le modèle est invité à décrire les modifications prévues. `--mode plan` s'utilise aussi avec `-p` ;
 il est incompatible avec `--allow-write` et `--allow-shell`.
+
+En mode Auto, chaque diff et chaque commande restent affichés (`auto> …`). Une commande de la **liste noire** redemande
+une confirmation : suppression récursive ou forcée (`rm -rf`, `del /q`, `Remove-Item -Recurse`…), formatage ou écriture
+sur un disque, arrêt de la machine, `sudo`, `git push --force`, `git reset --hard`, `git clean -f`, script téléchargé
+puis exécuté, `chmod -R`, `reg delete`. Vous pouvez la compléter, pas la réduire, dans `config.toml` :
+
+```toml
+[auto]
+shell_denylist = ["terraform destroy", "npm publish"]
+```
+
+Avec `-p`, `--mode auto` accepte les écritures et les commandes, et refuse celles de la liste noire ; il est lui aussi
+incompatible avec `--allow-write` et `--allow-shell`.
+
+> **Attention.** La liste noire arrête des erreurs grossières, **ce n'est pas une barrière de sécurité** : elle se
+> contourne (script écrit puis lancé, autre syntaxe), les écritures ne sont pas filtrées (y compris sous `.git/`) et
+> `run_shell` n'est pas isolé. Réservez ce mode à un dossier jetable ou à un dépôt de confiance versionné.
 
 ### Interface Textual (expérimentale)
 
@@ -441,6 +459,7 @@ produisent un avertissement, pas une erreur fatale.
   dossier courant : un chemin qui en sort, y compris via `..` ou un lien symbolique, est refusé.
 - **`run_shell` n'est pas confiné** : la commande démarre dans le dossier du projet mais peut accéder à tout ce que votre
   compte peut atteindre. Lisez attentivement chaque commande avant de confirmer.
+- Le [mode Auto](#modes-dexécution) supprime la relecture avant écriture et commande ; sa liste noire n'est pas une protection.
 - Le modèle est local, mais ses réponses peuvent être fausses : relisez les diffs avant d'accepter une modification.
 - Seuls les fichiers texte UTF-8 sont lus et modifiés.
 - En **mode non interactif** (`-p`), les écritures et les commandes shell sont refusées par défaut ; `--allow-write` et `--allow-shell` les acceptent sans qu'aucun humain ne relise l'action. Un texte caché dans un fichier du dépôt peut alors piloter le modèle : réservez-les à des dossiers jetables (voir [Mode non interactif](#mode-non-interactif--p)).

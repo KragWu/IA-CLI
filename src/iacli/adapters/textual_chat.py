@@ -188,6 +188,13 @@ class TextualPresenter:
         if self._screen is not None:
             self._screen.stop_progress()
 
+    def show_auto_approved_write(self, path: str, diff: str) -> None:
+        self._emit(f"auto> écriture de {safe(path)}")
+        self._emit(self._render_diff_or_plain(safe(diff)))
+
+    def show_auto_approved_command(self, command: str, workspace: Path) -> None:
+        self._emit(f"auto> commande dans {safe(str(workspace))} : {safe(command)}")
+
     def confirm_file_write(self, path: str, diff: str) -> bool:
         diff = safe(diff)
         rendered = self._render_diff_or_plain(diff)

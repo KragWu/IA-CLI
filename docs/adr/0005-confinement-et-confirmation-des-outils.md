@@ -1,6 +1,6 @@
 # 0005. Confiner les outils au projet et confirmer les actions dangereuses
 
-- **Statut** : accepté (mode Plan : voir [0025](0025-modes-d-execution.md) ; mode Auto non réalisé, ticket #8)
+- **Statut** : accepté (mode Plan : voir [0025](0025-modes-d-execution.md) ; mode Auto : voir [0026](0026-mode-auto-et-liste-noire.md))
 - **Date** : 2026-11-23 (décision antérieure, formalisée ici)
 - **Sources** : tickets #8, #11, #12, `src/iacli/infrastructure/workspace_tools.py`, `CLAUDE.md` (« Comportements à connaître »)
 
@@ -17,7 +17,7 @@ Un modèle local peut se tromper ou être manipulé par le contenu d'un dépôt.
 
 ## Alternatives écartées
 
-- Mode « auto » sans confirmation : prévu par le ticket #8 mais non implémenté.
+- Mode « auto » sans confirmation : d'abord non implémenté, ajouté depuis (ADR [0026](0026-mode-auto-et-liste-noire.md)).
 - `interrupt()` de LangGraph pour les confirmations (ticket #8) : non retenu à ce jour. **À confirmer** : pourquoi la confirmation est faite dans les outils.
 
 ## Conséquences

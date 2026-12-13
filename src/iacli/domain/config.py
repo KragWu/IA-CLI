@@ -31,6 +31,14 @@ class ChatSettings:
     save_history: bool = False
 
 
+@dataclass(frozen=True, slots=True)
+class AutoSettings:
+    """Réglages du mode Auto issus de `config.toml` (section `[auto]`)."""
+
+    # S'ajoutent à la liste noire intégrée, ils ne peuvent pas la réduire.
+    shell_denylist: tuple[str, ...] = ()
+
+
 def resolve_newline(setting: EndOfLine, platform_newline: str) -> str:
     """Fin de ligne effective (`\\n` ou `\\r\\n`) pour un réglage.
 
@@ -65,3 +73,4 @@ class ConfigurationState:
     warnings: tuple[str, ...] = ()
     files: FileSettings = field(default_factory=FileSettings)
     chat: ChatSettings = field(default_factory=ChatSettings)
+    auto: AutoSettings = field(default_factory=AutoSettings)
