@@ -12,6 +12,7 @@ La confirmation avant chaque écriture ou commande (ADR [0005](0005-confinement-
 
 - Le mode se choisit avec `--mode` au lancement (`interactive` par défaut) et se change avec `/mode`. Il n'est pas enregistré dans `config.toml`.
 - **Plan** : seuls les outils d'une liste d'autorisation en lecture (`read_file`, `list_files`, `search_files`) s'exécutent. Un outil ajouté plus tard est donc refusé tant qu'il n'y est pas déclaré.
+- **Maj+Tab** passe au mode suivant, à l'invite seulement (console et `--tui`) : `interactive`, `plan`, puis `auto` uniquement si la session a été lancée avec `--mode auto`. Deux appuis ne doivent pas supprimer toutes les confirmations, et un tour en cours garde son mode. La barre d'état affiche toujours le mode.
 - La règle est dans le domaine (`tool_refusal`) et appliquée par le graphe (`wrap_tool_call` de `ToolNode`), **avant** l'outil : ni diff, ni confirmation, ni accès au disque. Les outils d'infrastructure ignorent les modes.
 - Tous les outils restent présentés au modèle, et l'invite système ne change pas : le refus lui est expliqué. Le mode interactif est ainsi inchangé, et le mode peut changer en cours de session.
 

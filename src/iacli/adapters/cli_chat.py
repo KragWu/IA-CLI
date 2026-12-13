@@ -9,6 +9,7 @@ from time import perf_counter
 from typing import TextIO
 
 from iacli.domain.commands import SlashCommand
+from iacli.domain.execution_mode import ExecutionMode
 from iacli.domain.status import (
     PromptStatus,
     context_percent,
@@ -16,6 +17,7 @@ from iacli.domain.status import (
     format_tokens,
 )
 from iacli.domain.text import neutralize_control_characters as safe
+from iacli.services.ports import ModeControl
 
 # Préfixe des réponses de l'agent ; le rendu markdown en tient compte pour sa largeur.
 RESPONSE_PREFIX = "iacli> "
@@ -65,6 +67,7 @@ class CliChatPresenter:
         self._prompt_fn = prompt_fn or input_fn
         self._model = ""
         self._context: tuple[int, int] | None = None
+        self._mode_control: ModeControl | None = None
         self._render_diff = render_diff
         self._render_markdown = render_markdown
         self._input = input_fn
@@ -96,9 +99,18 @@ class CliChatPresenter:
     def prompt(self) -> str:
         return self._prompt_fn("vous> ")
 
+    def bind_mode_control(self, control: ModeControl) -> None:
+        self._mode_control = control
+
+    def cycle_mode(self) -> None:
+        if self._mode_control is not None:
+            self._mode_control.cycle_mode()
+
     def prompt_status(self) -> PromptStatus:
         used, limit = self._context or (None, None)
-        return PromptStatus(self._model, used, limit)
+        control = self._mode_control
+        mode = control.mode if control else ExecutionMode.INTERACTIVE
+        return PromptStatus(self._model, used, limit, mode)
 
     def show_response(self, response: str) -> None:
         response = safe(response)

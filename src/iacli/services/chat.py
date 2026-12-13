@@ -19,6 +19,7 @@ from iacli.domain.commands import COMMANDS, InputKind, SlashCommand, parse_input
 from iacli.domain.execution_mode import (
     MODE_DESCRIPTIONS,
     ExecutionMode,
+    next_mode,
     tool_refusal,
 )
 from iacli.domain.model_profiles import (
@@ -84,6 +85,8 @@ class ChatSession:
     ) -> None:
         self._presenter = presenter
         self._mode = mode
+        # Maj+Tab ne mène au mode Auto que si la session a été lancée dans ce mode.
+        self._auto_in_cycle = mode is ExecutionMode.AUTO
         self._shell_denylist = tuple(shell_denylist)
         self._workspace = workspace
         self._model_name = model_name
@@ -197,6 +200,17 @@ class ChatSession:
                 )
                 return
         self._show_mode()
+
+    @property
+    def mode(self) -> ExecutionMode:
+        return self._mode
+
+    def cycle_mode(self) -> None:
+        """Passe au mode suivant (Maj+Tab) ; sans effet pendant un tour : ses actions
+        gardent le mode sous lequel il a été demandé."""
+        with self._state_lock:
+            if not self._handling:
+                self._mode = next_mode(self._mode, auto_in_cycle=self._auto_in_cycle)
 
     def cancel(self) -> bool:
         """Demande l'arrêt du tour en cours, à la prochaine étape du graphe.
@@ -339,6 +353,7 @@ def run_chat(
         mode=mode,
         shell_denylist=shell_denylist,
     )
+    presenter.bind_mode_control(session)
     session.start()
     while True:
         try:

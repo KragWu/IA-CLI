@@ -12,6 +12,7 @@ from iacli.domain.benchmark import CodeRun, RunResult
 from iacli.domain.commands import SlashCommand
 from iacli.domain.config import ConfigurationState, OllamaSettings
 from iacli.domain.events import DownloadProgress, InitializationEvent
+from iacli.domain.execution_mode import ExecutionMode
 from iacli.domain.models import ModelInfo
 
 if TYPE_CHECKING:
@@ -180,7 +181,18 @@ class ChatPresenter(Protocol):
         ...
 
 
-class ChatTurns(Protocol):
+class ModeControl(Protocol):
+    """Mode d'exécution d'une session, pour l'afficher et le changer au clavier."""
+
+    @property
+    def mode(self) -> ExecutionMode: ...
+
+    def cycle_mode(self) -> None:
+        """Passe au mode suivant ; sans effet pendant un tour."""
+        ...
+
+
+class ChatTurns(ModeControl, Protocol):
     """Ce qu'une interface pilotée par événements attend d'une session de chat : démarrer,
     traiter une saisie et annuler le tour en cours (depuis n'importe quel thread)."""
 
@@ -216,6 +228,10 @@ class ToolsFactory(Protocol):
 
 class ConsolePresenter(ChatPresenter, ChatInput, Protocol):
     """Presenter de la boucle console : affiche, demande confirmation et lit la saisie."""
+
+    def bind_mode_control(self, control: ModeControl) -> None:
+        """Donne à la saisie l'accès au mode d'exécution de la session."""
+        ...
 
 
 class PromptRunner(Protocol):

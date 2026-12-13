@@ -114,6 +114,10 @@ disque.
 | `auto` | `iacli --mode auto` | exécutées **sans confirmation**, sauf commandes de la liste noire |
 
 En cours de conversation, `/mode` affiche le mode et `/mode plan`, `/mode auto` ou `/mode interactive` le change ; `/clear` le conserve.
+À l'invite, **`Maj+Tab`** passe aussi au mode suivant, sans toucher au texte saisi : `interactive` → `plan`, puis
+`auto` seulement si iacli a été lancé avec `--mode auto` (sinon, utilisez `/mode auto`). La barre d'état affiche le mode.
+Le raccourci est sans effet pendant un tour ; menu de complétion ouvert, il recule dans la liste ; avec une entrée ou
+une sortie redirigée, il n'existe pas.
 Le mode n'est pas enregistré dans `config.toml`. En mode Plan, un appel interdit s'affiche `refusé> write_file (mode Plan)`
 sans diff ni question, et le modèle est invité à décrire les modifications prévues. `--mode plan` s'utilise aussi avec `-p` ;
 il est incompatible avec `--allow-write` et `--allow-shell`.
