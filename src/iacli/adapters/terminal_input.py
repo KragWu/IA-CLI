@@ -12,6 +12,7 @@ from typing import Any
 from prompt_toolkit import PromptSession
 from prompt_toolkit.completion import CompleteEvent, Completer, Completion
 from prompt_toolkit.document import Document
+from prompt_toolkit.filters import has_completions
 from prompt_toolkit.formatted_text import StyleAndTextTuples
 from prompt_toolkit.history import FileHistory, History, InMemoryHistory
 from prompt_toolkit.key_binding import KeyBindings
@@ -111,6 +112,8 @@ def continuation_prompt(width: int, line_number: int, wrap_count: int) -> str:
 def render_toolbar(status: PromptStatus) -> StyleAndTextTuples:
     """Barre d'état : modèle et, une fois mesurée, occupation du contexte (colorée par niveau)."""
     tokens: StyleAndTextTuples = [("", f" modèle {status.model} ")]
+    style = {"plan": "class:warn", "auto": "class:danger"}.get(status.mode, "")
+    tokens.append((style, f"· mode {status.mode} (Maj+Tab) "))
     if status.context_used is not None and status.context_limit:
         style = f"class:{context_level(status.context_used, status.context_limit)}"
         used = format_tokens(status.context_used)
@@ -126,8 +129,15 @@ def render_toolbar(status: PromptStatus) -> StyleAndTextTuples:
     return tokens
 
 
-def _key_bindings() -> KeyBindings:
+def _key_bindings(cycle_mode: Callable[[], None] | None) -> KeyBindings:
     bindings = KeyBindings()
+
+    if cycle_mode is not None:
+        # Menu de complétion ouvert : Maj+Tab garde son rôle (proposition précédente).
+        @bindings.add("s-tab", filter=~has_completions)
+        def _next_mode(event: KeyPressEvent) -> None:
+            cycle_mode()
+            event.app.invalidate()  # la barre d'état affiche le nouveau mode
 
     @bindings.add("enter")
     def _submit_or_continue(event: KeyPressEvent) -> None:
@@ -187,6 +197,7 @@ def create_prompt_input(
     commands: Sequence[SlashCommand],
     history_path: Path | None,
     status: Callable[[], PromptStatus],
+    cycle_mode: Callable[[], None] | None = None,
     **session_options: Any,
 ) -> Callable[[str], str]:
     """Fonction de lecture du prompt : Entrée envoie ; une barre oblique inverse en fin
@@ -198,7 +209,7 @@ def create_prompt_input(
         history=_create_history(history_path),
         completer=SlashCommandCompleter(commands),
         lexer=SlashCommandLexer(),
-        key_bindings=_key_bindings(),
+        key_bindings=_key_bindings(cycle_mode),
         multiline=True,
         # Complétion à la demande (Tab) : pendant la frappe, elle empêche Tab d'insérer.
         complete_while_typing=False,

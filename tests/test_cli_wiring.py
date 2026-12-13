@@ -27,7 +27,7 @@ def test_presenter_uses_the_rich_prompt_in_an_interactive_terminal(
 ):
     created = {}
 
-    def fake_create_prompt_input(commands, history_path, status):
+    def fake_create_prompt_input(commands, history_path, status, cycle_mode):
         created.update(commands=commands, history_path=history_path, status=status)
         return lambda prompt: "saisie riche"
 

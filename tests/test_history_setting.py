@@ -126,7 +126,7 @@ def test_the_chat_presenter_gets_no_history_path_when_none_is_given(monkeypatch)
         def isatty(self):
             return True
 
-    def fake_create_prompt_input(commands, history_path, status):
+    def fake_create_prompt_input(commands, history_path, status, cycle_mode):
         created["history_path"] = history_path
         return lambda prompt: ""
 

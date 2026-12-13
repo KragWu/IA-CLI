@@ -249,6 +249,9 @@ class PromptArea(TextArea):
             super().__init__()
             self.text = text
 
+    class ModeCycleRequested(Message):
+        """Maj+Tab : passer au mode d'exécution suivant."""
+
     def __init__(self, *, id: str, placeholder: str) -> None:
         super().__init__(
             id=id,
@@ -286,6 +289,9 @@ class PromptArea(TextArea):
         elif key == "tab":
             self._handled(event)
             self._complete()
+        elif key == "shift+tab":
+            self._handled(event)
+            self.post_message(self.ModeCycleRequested())
         elif key == "up" and self.navigator.is_first_wrapped_line(self.cursor_location):
             self._handled(event)
             self._browse(self.input_history.previous(self.text))
@@ -423,6 +429,10 @@ class ChatApp(App[None]):
         )
         self._turn_thread.start()
 
+    def on_prompt_area_mode_cycle_requested(self) -> None:
+        self._session.cycle_mode()
+        self._draw_status()
+
     def _call_ui(self, function: Callable[..., Any], *args: Any) -> bool:
         """Exécute `function` dans le thread de l'interface ; False si l'application est fermée
         (le tour qui finit après la sortie n'a plus rien à afficher)."""
@@ -455,6 +465,7 @@ class ChatApp(App[None]):
         if not keep_going:
             self.exit()
             return
+        self._draw_status()  # `/mode` a pu changer le mode
         prompt = self.query_one("#prompt", PromptArea)
         prompt.disabled = False
         prompt.focus()
@@ -492,6 +503,9 @@ class ChatApp(App[None]):
 
     def _draw_status(self) -> None:
         status = Text(f" modèle {self._model_name} ")
+        mode = self._session.mode
+        style = {"plan": "yellow", "auto": "red"}.get(mode, "")
+        status.append(f"· mode {mode} (Maj+Tab) ", style=style)
         if self._context_usage is not None:
             used, limit = self._context_usage
             status.append("· contexte ")

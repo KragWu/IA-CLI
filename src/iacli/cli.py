@@ -431,10 +431,13 @@ def create_chat_presenter(history_path: Path | None) -> CliChatPresenter:
     def status() -> PromptStatus:
         return presenter.prompt_status()
 
+    def cycle_mode() -> None:
+        presenter.cycle_mode()
+
     prompt_fn = None
     if ansi_output and sys.stdin.isatty():
         try:
-            prompt_fn = create_prompt_input(COMMANDS, history_path, status)
+            prompt_fn = create_prompt_input(COMMANDS, history_path, status, cycle_mode)
         except Exception:
             # Console sans tampon d'écran utilisable (certains émulateurs) : saisie simple.
             prompt_fn = None

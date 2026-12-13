@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass
 
+from iacli.domain.execution_mode import ExecutionMode
+
 
 @dataclass(frozen=True)
 class PromptStatus:
@@ -10,6 +12,7 @@ class PromptStatus:
     model: str
     context_used: int | None
     context_limit: int | None
+    mode: ExecutionMode = ExecutionMode.INTERACTIVE
 
 
 # Part de la fenêtre de contexte à partir de laquelle l'occupation passe à l'orange / au rouge.

@@ -24,6 +24,17 @@ MODE_DESCRIPTIONS = {
 }
 
 
+def next_mode(current: ExecutionMode, *, auto_in_cycle: bool) -> ExecutionMode:
+    """Mode suivant avec Maj+Tab : interactive, plan, puis auto si `auto_in_cycle`.
+
+    Sans cette autorisation, deux appuis ne peuvent pas supprimer toutes les confirmations."""
+    if current is ExecutionMode.INTERACTIVE:
+        return ExecutionMode.PLAN
+    if current is ExecutionMode.PLAN and auto_in_cycle:
+        return ExecutionMode.AUTO
+    return ExecutionMode.INTERACTIVE
+
+
 def tool_refusal(mode: ExecutionMode, tool_name: str) -> str | None:
     """Message renvoyé au modèle si `mode` interdit `tool_name`, sinon None."""
     if mode is ExecutionMode.PLAN and tool_name not in READ_ONLY_TOOLS:

@@ -158,7 +158,9 @@ def _toolbar_text(status):
 
 
 def test_toolbar_shows_the_model_alone_before_any_measure():
-    assert _toolbar_text(PromptStatus("qwen", None, None)) == " modèle qwen "
+    assert _toolbar_text(PromptStatus("qwen", None, None)) == (
+        " modèle qwen · mode interactive (Maj+Tab) "
+    )
 
 
 def test_toolbar_shows_the_context_usage():
