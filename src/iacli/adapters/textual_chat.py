@@ -33,6 +33,17 @@ from iacli.domain.status import (
     format_duration,
     format_tokens,
 )
+from iacli.domain.terminal_style import (
+    BLUE,
+    CYAN,
+    GREY,
+    ORANGE,
+    RED,
+    YELLOW,
+    progress_colour,
+    strip_colours,
+    tint,
+)
 from iacli.domain.text import neutralize_control_characters as safe
 from iacli.services.ports import ChatTurns, HistoryStore
 
@@ -82,8 +93,10 @@ class TextualPresenter:
         render_diff: Callable[[str], str] | None = None,
         ask: Callable[[str], bool] | None = None,
         screen: "ChatScreen | None" = None,
+        colours: bool = False,
     ) -> None:
         self._emit = emit
+        self._colours = colours
         self._screen = screen
         self._render_markdown = render_markdown
         self._render_diff = render_diff
@@ -105,7 +118,10 @@ class TextualPresenter:
         indented = thinking.replace("\n", "\n" + " " * len(THINKING_PREFIX))
         # En grisé : la réflexion ne doit pas se confondre avec la réponse. Les séquences
         # ANSI venues du modèle ont été neutralisées par `safe`.
-        self._emit(f"\x1b[2m{THINKING_PREFIX}{indented}\x1b[0m")
+        if self._colours:
+            self._emit(f"{tint(THINKING_PREFIX, CYAN)}\x1b[2m{indented}\x1b[0m")
+        else:
+            self._emit(f"\x1b[2m{THINKING_PREFIX}{indented}\x1b[0m")
 
     def start(self, workspace: Path, model: str) -> None:
         if self._screen is not None:
@@ -121,10 +137,11 @@ class TextualPresenter:
                 response = self._render_markdown(response)
         # Les lignes suivantes s'alignent sous le texte, après le préfixe.
         response = response.replace("\n", "\n" + " " * len(RESPONSE_PREFIX))
-        self._emit(f"\n{RESPONSE_PREFIX}{response}\n")
+        prefix = tint(RESPONSE_PREFIX, BLUE, self._colours)
+        self._emit(f"\n{prefix}{response}\n")
 
     def show_error(self, message: str) -> None:
-        self._emit(f"erreur> {safe(message)}")
+        self._emit(tint(f"erreur> {safe(message)}", RED, self._colours))
 
     def show_notice(self, message: str) -> None:
         self._emit(safe(message))
@@ -139,19 +156,23 @@ class TextualPresenter:
 
     def show_tool_call(self, name: str, arguments: dict[str, object]) -> None:
         serialized = json.dumps(arguments, ensure_ascii=False)
-        self._emit(f"outil> {safe(name)}({safe(serialized)})")
+        self._emit(
+            tint(f"outil> {safe(name)}({safe(serialized)})", ORANGE, self._colours)
+        )
 
     def show_tool_refused(self, name: str, reason: str) -> None:
-        self._emit(f"refusé> {safe(name)} ({safe(reason)})")
+        self._emit(tint(f"refusé> {safe(name)} ({safe(reason)})", RED, self._colours))
 
     def show_tool_result(self, name: str) -> None:
-        self._emit(f"outil terminé> {safe(name)}")
+        self._emit(tint(f"outil terminé> {safe(name)}", ORANGE, self._colours))
 
     def show_action_timing(self, action: str, seconds: float) -> None:
-        self._emit(f"temps action> {safe(action)} : {format_duration(seconds)}")
+        line = f"temps action> {safe(action)} : {format_duration(seconds)}"
+        self._emit(tint(line, GREY, self._colours))
 
     def show_total_duration(self, seconds: float) -> None:
-        self._emit(f"temps total> demande : {format_duration(seconds)}")
+        line = f"temps total> demande : {format_duration(seconds)}"
+        self._emit(tint(line, GREY, self._colours))
 
     def show_context_usage(self, used: int, limit: int) -> None:
         self.context_usage = (used, limit)
@@ -168,15 +189,16 @@ class TextualPresenter:
             self._screen.set_context(None)
 
     def show_context_warning(self, used: int, limit: int) -> None:
-        self._emit(
+        line = (
             f"attention> contexte utilisé à {context_percent(used, limit)} % : au-delà de "
             f"{format_tokens(limit)} tokens, Ollama peut tronquer les plus "
             "anciens messages de la conversation."
         )
+        self._emit(tint(line, YELLOW, self._colours))
 
     def start_progress(self) -> None:
         if self._screen is None:
-            self._emit("L'agent traite votre demande...")
+            self._emit(tint("L'agent traite votre demande...", GREY, self._colours))
         else:  # l'indicateur animé affiche déjà ce message
             self._screen.start_progress()
 
@@ -333,11 +355,17 @@ class ChatApp(App[None]):
     #hint { display: none; color: $text-muted; }
     #prompt { height: auto; max-height: 8; border: none; padding: 0; }
     #status { background: $panel; }
+    /* Les libellés passent à la ligne dans la largeur de l'écran au lieu d'en sortir. */
+    #thinking, #progress, #question, #hint, #status { width: 100%; height: auto; }
     """
 
     BINDINGS: ClassVar[list[BindingType]] = [
         Binding("ctrl+c", "interrupt", "Annuler ou quitter", priority=True),
         Binding("ctrl+d", "leave", "Quitter", priority=True),
+        # Priorité : la saisie a presque toujours le focus, et son propre PageUp ne sert à rien
+        # dans une zone de quelques lignes ; sans cela, le journal ne défile pas au clavier.
+        Binding("pageup", "scroll_log_up", "Défiler", priority=True, show=False),
+        Binding("pagedown", "scroll_log_down", "Défiler", priority=True, show=False),
     ]
 
     def __init__(
@@ -369,11 +397,14 @@ class ChatApp(App[None]):
             render_diff=render_diff,
             ask=self._ask,
             screen=self,
+            colours=True,
         )
         self._session = create_session(self._presenter)
 
     def compose(self) -> ComposeResult:
-        yield RichLog(id="log", wrap=True, markup=False, highlight=False)
+        # `min_width=1` : par défaut, `RichLog` rend chaque ligne sur 78 colonnes au moins et
+        # force un défilement horizontal dans un terminal plus étroit.
+        yield RichLog(id="log", wrap=True, min_width=1, markup=False, highlight=False)
         yield Label(id="thinking")
         yield Label(id="progress")
         yield Label(id="question")
@@ -399,7 +430,8 @@ class ChatApp(App[None]):
             self._call_ui(self._write, line)
 
     def _write(self, line: str) -> None:
-        self.transcript.append(line)
+        # Trace en texte brut : les couleurs sont pour l'écran seulement.
+        self.transcript.append(strip_colours(line))
         # Seul le rendu markdown produit des séquences ANSI : le texte venu du modèle en est
         # débarrassé par `safe` avant d'y arriver.
         self.query_one("#log", RichLog).write(
@@ -530,7 +562,11 @@ class ChatApp(App[None]):
         label.display = bool(text)
         tail = "\n".join(text.splitlines()[-THINKING_LIVE_LINES:])
         # Une très longue ligne sans saut remplirait l'écran : seule sa fin est montrée.
-        label.update(Text(THINKING_PREFIX + tail[-THINKING_LIVE_LINES * 100 :]))
+        label.update(
+            Text.from_ansi(
+                tint(THINKING_PREFIX, CYAN) + tail[-THINKING_LIVE_LINES * 100 :]
+            )
+        )
 
     def start_progress(self) -> None:
         self._on_ui_thread(
@@ -577,11 +613,12 @@ class ChatApp(App[None]):
             elapsed = format_duration(perf_counter() - self._progress_started)
             # `Text` : le message peut contenir des crochets (nom d'outil du modèle) qu'un `str`
             # ferait lire comme du balisage.
+            line = (
+                f"{frames[self._progress_frame % len(frames)]} "
+                f"{self._progress_message} ({elapsed})..."
+            )
             label.update(
-                Text(
-                    f"{frames[self._progress_frame % len(frames)]} "
-                    f"{self._progress_message} ({elapsed})..."
-                )
+                Text.from_ansi(tint(line, progress_colour(self._progress_message)))
             )
 
     def _advance_spinner(self) -> None:
@@ -632,6 +669,12 @@ class ChatApp(App[None]):
             self._answer(True)
         elif key in {"n", "enter", "escape"}:
             self._answer(False)
+
+    def action_scroll_log_up(self) -> None:
+        self.query_one("#log", RichLog).scroll_page_up()
+
+    def action_scroll_log_down(self) -> None:
+        self.query_one("#log", RichLog).scroll_page_down()
 
     def on_unmount(self) -> None:
         """Quelle que soit la façon de quitter (Ctrl+Q compris), une confirmation en attente

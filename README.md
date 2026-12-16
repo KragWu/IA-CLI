@@ -141,9 +141,8 @@ incompatible avec `--allow-write` et `--allow-shell`.
 
 ### Interface Textual (expérimentale)
 
-`iacli --tui` (ou `iacli chat --tui`) lance le chat dans une interface Textual, en mode « en ligne » : le défilement
-du terminal est conservé. Elle exige un terminal interactif (pas de tube ni de fichier). `Ctrl+C` annule le tour en
-cours, ou quitte immédiatement s'il n'y en a pas (un second `Ctrl+C` pendant une annulation qui tarde quitte aussi, sans attendre le modèle) ; `Ctrl+D` quitte toujours. La souris n'est pas capturée : la sélection et le copier-coller sont ceux de votre terminal.
+`iacli --tui` (ou `iacli chat --tui`) lance le chat dans une interface Textual, en mode « en ligne ». Elle exige un terminal interactif (pas de tube ni de fichier). `Ctrl+C` annule le tour en
+cours, ou quitte immédiatement s'il n'y en a pas (un second `Ctrl+C` pendant une annulation qui tarde quitte aussi, sans attendre le modèle) ; `Ctrl+D` quitte toujours. La souris est captée : la molette fait défiler le journal, `PageUp` et `PageDown` aussi (même quand la saisie a le focus). Pour sélectionner ou copier du texte, maintenez `Maj` pendant la sélection, selon votre terminal.
 
 Les réponses sont rendues en markdown et les diffs sont colorés. Une écriture de fichier ou une commande shell affiche
 le diff ou la commande, puis pose la question au-dessus de la saisie : `o` ou `y` accepte, `n`, `Entrée` ou `Échap` refuse
@@ -151,6 +150,8 @@ le diff ou la commande, puis pose la question au-dessus de la saisie : `o` ou `y
 
 Un indicateur animé (avec la durée écoulée) s'affiche pendant qu'un tour travaille, et une barre d'état sous la saisie
 montre le modèle et l'occupation du contexte (vert, orange dès 60 %, rouge dès 80 %).
+
+Les couleurs sont les mêmes que dans la console (voir le README du mode terminal) : `iacli>` en bleu, `réflexion>` en cyan, les lignes `outil>`, `outil terminé>` en orange, les temps et l'attente en gris, `erreur>` et `refusé>` en rouge, `attention>` et les réessais en jaune. Les lignes longues passent à la ligne dans la largeur de l'écran, sans défilement horizontal.
 
 La saisie est multiligne comme dans l'interface par défaut : `Entrée` envoie, une barre oblique inverse en fin de ligne
 (`\`) ou `Ctrl+J` passent à la ligne, `Tab` complète les slash-commands, et les flèches haut et bas parcourent les

@@ -128,7 +128,7 @@ def test_the_tui_colors_the_diffs(chat_environment, monkeypatch):
     assert chr(27) + "[" in "".join(lines)
 
 
-def test_the_tui_leaves_the_mouse_to_the_terminal_so_the_text_can_be_selected():
+def test_the_tui_captures_the_mouse_so_the_wheel_scrolls_the_log():
     calls = []
 
     class App:
@@ -137,7 +137,7 @@ def test_the_tui_leaves_the_mouse_to_the_terminal_so_the_text_can_be_selected():
 
     cli.run_tui(App())
 
-    assert calls == [{"inline": True, "mouse": False}]
+    assert calls == [{"inline": True, "mouse": True}]
 
 
 def _started_app(chat_environment, monkeypatch):
