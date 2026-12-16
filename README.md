@@ -247,6 +247,7 @@ Détails de fonctionnement :
   limite à une ligne.
   Le rendu tient compte de la largeur du terminal et aligne les lignes suivantes sous le préfixe `iacli>`.
   Les diffs proposés avant une écriture sont colorés de la même façon (lignes ajoutées et supprimées).
+  Dans ce même cas, les lignes sont aussi colorées : `iacli>` en bleu, `réflexion>` en cyan, les lignes `outil>` et `outil terminé>` en orange, les lignes `temps action>` et `temps total>` en gris, ainsi que les messages d'attente (indicateur animé compris) en gris ; les lignes `erreur>` et `refusé>` en rouge, `attention>` (contexte presque plein) et les réessais de l'agent en jaune. Redirigée ou sans couleurs, la sortie reste en texte brut.
 - Un indicateur animé avec la durée écoulée (uniquement dans un terminal interactif ; sur `stderr`), le nom des outils
   appelés et la réception de leurs résultats. Quand un appel d'outil illisible est renvoyé au modèle, l'indicateur affiche
   `Appel d'outil illisible ; l'agent réessaie`.

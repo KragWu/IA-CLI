@@ -447,6 +447,7 @@ def create_chat_presenter(history_path: Path | None) -> CliChatPresenter:
             partial(render_markdown, margin=RESPONSE_MARGIN) if ansi_output else None
         ),
         render_diff=render_diff if ansi_output else None,
+        colors=ansi_output,
     )
     return presenter
 
