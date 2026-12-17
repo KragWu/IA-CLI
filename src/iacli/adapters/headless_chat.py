@@ -171,6 +171,9 @@ class HeadlessPresenter:
         self._error_message = message
         self._error(f"[iacli] Erreur : {safe(message)}")
 
+    def show_user_message(self, text: str) -> None:
+        self._error(f"[iacli] vous> {safe(text)}")
+
     def show_notice(self, message: str) -> None:
         self._error(f"[iacli] {safe(message)}")
 

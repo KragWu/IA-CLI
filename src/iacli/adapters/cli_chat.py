@@ -134,6 +134,9 @@ class CliChatPresenter:
             response = rendered.replace("\n", "\n" + indent)
         self._emit(f"\n{tint(RESPONSE_PREFIX, BLUE, self._colors)}{response}\n")
 
+    def show_user_message(self, text: str) -> None:
+        self._emit(f"vous> {safe(text)}")
+
     def show_thinking(self, text: str) -> None:
         """Écrit la réflexion au fil de sa génération ; l'indicateur animé, qui effacerait
         la ligne en cours, est suspendu pendant ce temps."""

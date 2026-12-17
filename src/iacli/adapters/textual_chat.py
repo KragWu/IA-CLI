@@ -140,6 +140,9 @@ class TextualPresenter:
         prefix = tint(RESPONSE_PREFIX, BLUE, self._colors)
         self._emit(f"\n{prefix}{response}\n")
 
+    def show_user_message(self, text: str) -> None:
+        self._emit(f"vous> {safe(text)}")
+
     def show_error(self, message: str) -> None:
         self._emit(tint(f"erreur> {safe(message)}", RED, self._colors))
 

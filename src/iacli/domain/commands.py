@@ -22,6 +22,11 @@ COMMANDS = (
         "Affiche le mode d'exécution ou le change (/mode plan)",
         accepts_arguments=True,
     ),
+    SlashCommand(
+        "/resume",
+        "Liste les sessions enregistrées ou en reprend une (/resume identifiant)",
+        accepts_arguments=True,
+    ),
     SlashCommand("/exit", "Termine la conversation"),
     SlashCommand("/quit", "Termine la conversation (comme /exit)"),
 )

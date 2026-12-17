@@ -32,6 +32,7 @@ def test_registry_lists_the_available_commands():
         "/clear",
         "/context",
         "/mode",
+        "/resume",
         "/exit",
         "/quit",
     ]

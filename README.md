@@ -94,7 +94,7 @@ Redirigée (tube, fichier), la saisie se limite à une ligne lue sur l'entrée s
 - `/exit` ou `/quit` (insensible à la casse) ferme la conversation.
 - `/help` liste les commandes ; `/clear` efface l'historique (les instructions sont conservées) ; `/context` rappelle
   l'occupation du contexte au dernier tour mesuré ; `/mode` affiche ou change le [mode d'exécution](#modes-dexécution) (après un tour réussi sans mesure d'Ollama, la barre d'état et `/context`
-  l'oublient plutôt que d'afficher un chiffre périmé ; un tour annulé par `Ctrl+C` ne rapporte aucune mesure). Seule `/mode` accepte un argument : une autre commande connue suivie de texte (`/clear et une question`, même sur une autre
+  l'oublient plutôt que d'afficher un chiffre périmé ; un tour annulé par `Ctrl+C` ne rapporte aucune mesure). Seules `/mode` et `/resume` acceptent un argument : une autre commande connue suivie de texte (`/clear et une question`, même sur une autre
   ligne) est refusée avec une erreur, et rien n'est exécuté ni envoyé, pour ne jamais perdre une saisie en silence. Un mot
   de la forme `/nom` inconnu, **seul**, est aussi une erreur ; suivi de texte (`/tmp contient quoi ?`) ou sous forme de
   chemin (`/etc/hosts`), c'est un message normal. La coloration de la saisie suit la même règle (rouge = refusé).
@@ -102,8 +102,22 @@ Redirigée (tube, fichier), la saisie se limite à une ligne lue sur l'entrée s
 - `Ctrl+C` **pendant le traitement d'une demande** annule seulement ce tour (et arrête la commande shell en cours) :
   `Génération annulée` s'affiche (ce n'est pas une erreur) et la conversation reste ouverte.
 
-L'historique de la conversation est conservé en mémoire pendant la session uniquement ; il n'est pas enregistré sur le
-disque.
+### Reprendre une session
+
+Par défaut, l'historique de la conversation reste en mémoire et disparaît à la fermeture. Avec
+`save_sessions = true` dans la section `[chat]`, chaque conversation est enregistrée après chaque tour dans le dossier
+`sessions`, à côté de `config.toml` :
+
+- `/resume` liste les sessions du projet (identifiant, date, première demande) ;
+- `/resume <identifiant>` réaffiche une session et la continue, avec le modèle, l'`IACLI.md` et le mode actuels ;
+- `/clear` commence une nouvelle session, l'ancienne reste disponible ;
+- une session ne se reprend que depuis le dossier du projet où elle a été créée ;
+- `-p` et `iacli bench` n'enregistrent rien ;
+- au lancement du chat, les sessions non modifiées depuis plus de 30 jours sont **supprimées définitivement**, même si
+  `save_sessions` est repassé à `false`. Réglez `session_retention_days` pour changer ce délai, ou `0` pour tout garder.
+
+> **Attention.** Les fichiers sont **en clair** et contiennent les messages, les réponses et les sorties d'outils, donc
+> le contenu des fichiers lus. Sous Linux et macOS, ils sont réservés à leur propriétaire ;
 
 ### Modes d'exécution
 
@@ -405,6 +419,8 @@ end_of_line = "auto"
 
 [chat]
 save_history = false
+save_sessions = false
+session_retention_days = 30
 ```
 
 | Clé            | Rôle                                                                                           |
@@ -414,6 +430,8 @@ save_history = false
 | `model`        | Modèle utilisé par le chat (doit gérer les outils).                                            |
 | `num_ctx`      | Fenêtre de contexte demandée à Ollama, en tokens (entier strictement positif).                 |
 | `end_of_line`  | Section `[files]` : fin de ligne des **nouveaux** fichiers, `"auto"` (celle du système : CRLF sous Windows, LF ailleurs), `"lf"` ou `"crlf"`. |
+| `save_sessions` | Section `[chat]` : enregistre les conversations, **en clair**, dans le dossier `sessions` pour [les reprendre](#reprendre-une-session). `false` par défaut. |
+| `session_retention_days` | Section `[chat]` : au lancement du chat, supprime les sessions non modifiées depuis ce nombre de jours. `30` par défaut, `0` pour ne jamais supprimer. |
 | `save_history` | Section `[chat]` : enregistre les messages saisis, **en clair**, dans le fichier `history` du dossier de configuration (flèches haut et bas entre deux sessions). `false` par défaut : un secret collé dans le chat resterait sur le disque. Aucun filtre ne reconnaît les secrets, et sous Windows le fichier n'a pas de droits restreints (ceux du profil utilisateur s'appliquent). |
 
 - **Fins de ligne** : un fichier existant garde toujours sa fin de ligne la plus fréquente, quel que soit le réglage ou
