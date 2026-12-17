@@ -1,7 +1,9 @@
 """Cas d'usage du chat interactif, piloté par le graphe LangGraph de `agent_graph`."""
 
+import secrets
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from threading import Event, Lock
 from time import perf_counter
@@ -26,10 +28,17 @@ from iacli.domain.model_profiles import (
     system_prompt_addendum,
     writes_python_tool_calls,
 )
+from iacli.domain.session import SessionError
 from iacli.domain.shell_denylist import denied_command
 from iacli.domain.status import format_tokens
 from iacli.services.agent_graph import AgentState, build_control_graph
-from iacli.services.ports import ChatPresenter, ConsolePresenter, ToolsFactory
+from iacli.services.ports import (
+    ChatPresenter,
+    ConsolePresenter,
+    SessionStore,
+    ToolsFactory,
+)
+from iacli.services.session import SavedSession
 from iacli.services.tool_call_parser import is_tool_call_feedback
 
 # Nombre maximal d'exécutions d'outils par tour avant d'abandonner (évite les boucles).
@@ -39,6 +48,13 @@ CONTEXT_WARNING_RATIO = 0.8
 # Extrait de l'erreur 400 d'Ollama quand la demande ne tient pas dans `num_ctx`.
 _CONTEXT_OVERFLOW = "longer than the context length"
 _REMOVED_OUTPUT = "[sortie retirée de l'historique : trop grande pour le contexte]"
+# Sessions montrées par `/resume` sans argument, et longueur de leur première demande.
+_LISTED_SESSIONS = 20
+_LISTED_REQUEST_LENGTH = 60
+_SESSIONS_DISABLED = (
+    "Les sessions ne sont pas enregistrées : ajoutez save_sessions = true dans la "
+    "section [chat] de config.toml."
+)
 
 
 def evaluate_response(state: AgentState) -> bool:
@@ -67,7 +83,8 @@ class ChatSession:
     courant, `instructions` le contenu d'`IACLI.md` ajouté à l'invite système et
     `context_limit` la fenêtre de contexte en tokens (None : pas d'affichage). `mode` est le
     mode d'exécution de départ (ADR 0025), que `/mode` change en cours de session.
-    `shell_denylist` complète la liste noire du mode Auto (ADR 0026).
+    `shell_denylist` complète la liste noire du mode Auto (ADR 0026). `session_store`
+    (None : rien n'est écrit) enregistre l'historique après chaque tour (ADR 0027).
     """
 
     def __init__(
@@ -82,8 +99,10 @@ class ChatSession:
         context_limit: int | None = None,
         mode: ExecutionMode = ExecutionMode.INTERACTIVE,
         shell_denylist: Sequence[str] = (),
+        session_store: SessionStore | None = None,
     ) -> None:
         self._presenter = presenter
+        self._session_store = session_store
         self._mode = mode
         # Maj+Tab ne mène au mode Auto que si la session a été lancée dans ce mode.
         self._auto_in_cycle = mode is ExecutionMode.AUTO
@@ -110,9 +129,8 @@ class ChatSession:
             python_tool_calls=writes_python_tool_calls(model_name),
             tool_refusal=self._refuse_tool,
         )
-        # Historique de la conversation conservé en mémoire pour toute la session ; la session ne
-        # l'écrit jamais sur disque. (Seule la saisie de l'utilisateur peut l'être, par l'adapter
-        # d'entrée et si `[chat] save_history` est activé : ce n'est pas l'historique du modèle.)
+        # Historique de la conversation, en mémoire. Il n'est écrit sur disque que par
+        # `session_store`, si `[chat] save_sessions` est activé (ADR 0027).
         # Complément propre à certains modèles (ADR 0024) ; vide pour les autres, dont
         # l'invite reste identique à l'octet près.
         addendum = system_prompt_addendum(model_name)
@@ -148,6 +166,7 @@ class ChatSession:
             )
         ]
         self._messages = list(self._initial_messages)
+        self._new_session()
         self._last_context_tokens: int | None = None
         self._cancel_requested = Event()
         # `_handling` : une saisie est en cours de traitement. Il évite de perdre une annulation
@@ -260,14 +279,19 @@ class ChatSession:
     def _handle_command(self, command: SlashCommand, argument: str = "") -> bool:
         presenter = self._presenter
         if command.name in {"/exit", "/quit"}:
+            self._save()  # sans effet si le dernier tour est déjà enregistré
             return False
         if command.name == "/help":
             presenter.show_help(COMMANDS)
         elif command.name == "/clear":
+            self._save()
             self._messages = list(self._initial_messages)
+            self._new_session()  # l'ancienne session reste telle quelle
             self._last_context_tokens = None
             presenter.clear_context_usage()
             presenter.show_notice("Historique effacé")
+        elif command.name == "/resume":
+            self._resume(argument)
         elif command.name == "/mode":
             self._change_mode(argument)
         elif command.name == "/context":
@@ -278,6 +302,88 @@ class ChatSession:
                     self._last_context_tokens, self._context_limit
                 )
         return True
+
+    def _new_session(self) -> None:
+        now = datetime.now()
+        self._session_id = f"{now:%Y%m%d-%H%M%S}-{secrets.token_hex(3)}"
+        self._created_at = now.isoformat(timespec="seconds")
+        self._unsaved = False
+
+    def _save(self) -> None:
+        """Enregistre l'historique s'il a changé ; un échec est dit sans fermer la session."""
+        if self._session_store is None or not self._unsaved:
+            return
+        messages = self._messages[len(self._initial_messages) :]
+        if not messages:
+            return
+        saved = SavedSession(
+            self._session_id,
+            str(self._workspace),
+            self._model_name,
+            self._created_at,
+            datetime.now().isoformat(timespec="seconds"),
+            messages,
+        )
+        try:
+            self._session_store.save(saved)
+        except (OSError, TypeError, ValueError, SessionError) as error:
+            self._presenter.show_error(f"session non enregistrée : {error}")
+            return
+        self._unsaved = False
+
+    def _resume(self, session_id: str) -> None:
+        presenter = self._presenter
+        store = self._session_store
+        if store is None:
+            presenter.show_notice(_SESSIONS_DISABLED)
+            return
+        if not session_id:
+            self._list_sessions(store)
+            return
+        self._save()
+        try:
+            saved = store.load(session_id)
+        except SessionError as error:
+            presenter.show_error(str(error))
+            return
+        # L'historique parle des fichiers de son projet : ailleurs, il tromperait le modèle.
+        if Path(saved.workspace) != self._workspace:
+            presenter.show_error(
+                f"La session {session_id} appartient au projet {saved.workspace} : "
+                "lancez iacli dans ce dossier pour la reprendre."
+            )
+            return
+        self._messages = [*self._initial_messages, *saved.messages]
+        self._session_id = saved.session_id
+        self._created_at = saved.created_at
+        self._unsaved = False
+        self._last_context_tokens = None
+        presenter.clear_context_usage()
+        for message in saved.messages:
+            _replay_message(message, presenter)
+        presenter.show_notice(f"Session {session_id} reprise")
+        if saved.model != self._model_name:
+            presenter.show_notice(
+                f"Elle utilisait le modèle {saved.model} ; la suite utilise "
+                f"{self._model_name}."
+            )
+
+    def _list_sessions(self, store: SessionStore) -> None:
+        summaries = [
+            summary
+            for summary in store.summaries()
+            if Path(summary.workspace) == self._workspace
+        ]
+        if not summaries:
+            self._presenter.show_notice("Aucune session enregistrée pour ce projet.")
+            return
+        self._presenter.show_notice("Sessions de ce projet (/resume identifiant) :")
+        for summary in summaries[:_LISTED_SESSIONS]:
+            request = " ".join(summary.first_request.split())
+            if len(request) > _LISTED_REQUEST_LENGTH:
+                request = request[: _LISTED_REQUEST_LENGTH - 1] + "…"
+            date = summary.updated_at.replace("T", " ")[:16]
+            self._presenter.show_notice(f"  {summary.session_id}  {date}  {request}")
 
     def _run_turn(self, user_input: str) -> None:
         presenter = self._presenter
@@ -297,6 +403,8 @@ class ChatSession:
             if overflow
             else outcome.messages
         )
+        self._unsaved = True
+        self._save()
         # Un tour annulé ne rapporte aucune mesure : elle vient d'un appel interrompu. Son
         # historique garde les outils déjà exécutés (le modèle doit savoir qu'un fichier a été
         # écrit) mais pas l'appel interrompu. Un tour en erreur garde la
@@ -336,6 +444,7 @@ def run_chat(
     context_limit: int | None = None,
     mode: ExecutionMode = ExecutionMode.INTERACTIVE,
     shell_denylist: Sequence[str] = (),
+    session_store: SessionStore | None = None,
 ) -> None:
     """Boucle de conversation console : une saisie lue sur le presenter, un tour par message.
 
@@ -352,6 +461,7 @@ def run_chat(
         context_limit=context_limit,
         mode=mode,
         shell_denylist=shell_denylist,
+        session_store=session_store,
     )
     presenter.bind_mode_control(session)
     session.start()
@@ -556,6 +666,17 @@ def _present_messages(
         if not will_retry and is_tool_call_feedback(message):
             continue
         _present_message(message, chat_presenter)
+
+
+def _replay_message(message: BaseMessage, chat_presenter: ChatPresenter) -> None:
+    """Réaffiche un message d'une session reprise : demande, réponse ou appel d'outil."""
+    if isinstance(message, HumanMessage):
+        chat_presenter.show_user_message(str(message.content))
+    elif isinstance(message, AIMessage):
+        if message.content:
+            chat_presenter.show_response(str(message.content))
+        for tool_call in message.tool_calls:
+            chat_presenter.show_tool_call(tool_call["name"], tool_call["args"])
 
 
 def _present_message(message: BaseMessage, chat_presenter: ChatPresenter) -> None:

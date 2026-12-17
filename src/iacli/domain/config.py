@@ -6,6 +6,7 @@ from pathlib import Path
 
 # Fenêtre de contexte demandée à Ollama, en tokens.
 DEFAULT_NUM_CTX = 18000
+DEFAULT_SESSION_RETENTION_DAYS = 30
 
 
 class EndOfLine(StrEnum):
@@ -29,6 +30,10 @@ class ChatSettings:
 
     # Enregistrer les messages saisis dans le fichier `history` du dossier de configuration.
     save_history: bool = False
+    # Enregistrer les conversations dans `sessions/`, pour `/resume` (ADR 0027).
+    save_sessions: bool = False
+    # Âge au-delà duquel une session est supprimée au lancement du chat ; 0 : jamais.
+    session_retention_days: int = DEFAULT_SESSION_RETENTION_DAYS
 
 
 @dataclass(frozen=True, slots=True)
