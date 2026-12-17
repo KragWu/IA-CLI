@@ -23,7 +23,7 @@ from iacli.domain.terminal_style import (
     ORANGE,
     RED,
     YELLOW,
-    progress_colour,
+    progress_color,
     tint,
 )
 from iacli.domain.text import neutralize_control_characters as safe
@@ -73,7 +73,7 @@ class CliChatPresenter:
         colors: bool = False,
     ) -> None:
         self._write = write_fn
-        self._colours = colors
+        self._colors = colors
         self._thinking = False
         self._progress_paused_for_thinking = False
         self._prompt_fn = prompt_fn or input_fn
@@ -92,7 +92,7 @@ class CliChatPresenter:
         # d'outils les appellent depuis le thread d'exécution des outils.
         self._thread_lock = RLock()
         self._progress_message = ""
-        self._progress_colour = GREY
+        self._progress_color = GREY
         self._progress_started_at = 0.0
         self._progress_thread: Thread | None = None
 
@@ -132,7 +132,7 @@ class CliChatPresenter:
             indent = " " * len(RESPONSE_PREFIX)
             rendered = _render_or_plain(self._render_markdown, response)
             response = rendered.replace("\n", "\n" + indent)
-        self._emit(f"\n{tint(RESPONSE_PREFIX, BLUE, self._colours)}{response}\n")
+        self._emit(f"\n{tint(RESPONSE_PREFIX, BLUE, self._colors)}{response}\n")
 
     def show_thinking(self, text: str) -> None:
         """Écrit la réflexion au fil de sa génération ; l'indicateur animé, qui effacerait
@@ -141,7 +141,7 @@ class CliChatPresenter:
             self._thinking = True
             self._progress_paused_for_thinking = self._progress_thread is not None
             self.stop_progress()
-            self._write(tint(THINKING_PREFIX, CYAN, self._colours))
+            self._write(tint(THINKING_PREFIX, CYAN, self._colors))
         self._write(safe(text).replace("\n", "\n" + " " * len(THINKING_PREFIX)))
 
     def end_thinking(self) -> None:
@@ -153,7 +153,7 @@ class CliChatPresenter:
             self.resume_progress()
 
     def show_error(self, message: str) -> None:
-        self._emit(tint(f"erreur> {safe(message)}", RED, self._colours))
+        self._emit(tint(f"erreur> {safe(message)}", RED, self._colors))
 
     def show_notice(self, message: str) -> None:
         self._emit(safe(message))
@@ -169,24 +169,24 @@ class CliChatPresenter:
     def show_tool_call(self, name: str, arguments: dict[str, object]) -> None:
         serialized_arguments = json.dumps(arguments, ensure_ascii=False)
         line = f"outil> {safe(name)}({safe(serialized_arguments)})"
-        self._emit(tint(line, ORANGE, self._colours))
+        self._emit(tint(line, ORANGE, self._colors))
 
     def show_tool_refused(self, name: str, reason: str) -> None:
-        self._emit(tint(f"refusé> {safe(name)} ({safe(reason)})", RED, self._colours))
+        self._emit(tint(f"refusé> {safe(name)} ({safe(reason)})", RED, self._colors))
 
     def show_tool_result(self, name: str) -> None:
-        self._emit(tint(f"outil terminé> {safe(name)}", ORANGE, self._colours))
+        self._emit(tint(f"outil terminé> {safe(name)}", ORANGE, self._colors))
 
     def show_action_timing(self, action: str, seconds: float) -> None:
         line = f"temps action> {safe(action)} : {format_duration(seconds)}"
-        self._emit(tint(line, GREY, self._colours))
+        self._emit(tint(line, GREY, self._colors))
 
     def show_total_duration(self, seconds: float) -> None:
         self._emit(
             tint(
                 f"temps total> demande : {format_duration(seconds)}",
                 GREY,
-                self._colours,
+                self._colors,
             )
         )
 
@@ -206,14 +206,14 @@ class CliChatPresenter:
             f"{format_tokens(limit)} tokens, Ollama peut tronquer les plus "
             "anciens messages de la conversation."
         )
-        self._emit(tint(line, YELLOW, self._colours))
+        self._emit(tint(line, YELLOW, self._colors))
 
     def start_progress(self) -> None:
         """Démarre le chronomètre du tour et l'animation (terminal interactif uniquement)."""
         self._progress_message = "L'agent traite votre demande"
-        self._progress_colour = GREY
+        self._progress_color = GREY
         self._progress_started_at = perf_counter()
-        self._emit(tint(f"{self._progress_message}...", GREY, self._colours))
+        self._emit(tint(f"{self._progress_message}...", GREY, self._colors))
         self._resume_progress()
 
     def resume_progress(self) -> None:
@@ -235,7 +235,7 @@ class CliChatPresenter:
         """Change le message affiché à côté de l'animation."""
         with self._progress_lock:
             self._progress_message = safe(message)
-            self._progress_colour = progress_colour(message)
+            self._progress_color = progress_color(message)
 
     def stop_progress(self) -> None:
         """Arrête l'animation et efface sa ligne ; sans effet si elle n'est pas lancée."""
@@ -256,14 +256,14 @@ class CliChatPresenter:
         while not self._progress_stop.wait(0.1):
             with self._progress_lock:
                 message = self._progress_message
-                colour = self._progress_colour
+                color = self._progress_color
             elapsed = perf_counter() - self._progress_started_at
             duration = format_duration(elapsed)
             with self._output_lock:
                 if self._progress_stop.is_set():
                     break
                 line = f"{frames[frame]} {message} ({duration})..."
-                self._progress_stream.write(f"\r{tint(line, colour, self._colours)}")
+                self._progress_stream.write(f"\r{tint(line, color, self._colors)}")
                 self._progress_stream.flush()
             frame = (frame + 1) % len(frames)
 

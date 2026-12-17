@@ -15,7 +15,7 @@ YELLOW = "\x1b[93m"
 RESET = "\x1b[0m"
 
 
-def _coloured():
+def _colored():
     shown, written = [], []
     presenter = CliChatPresenter(
         output_fn=shown.append, write_fn=written.append, colors=True
@@ -29,16 +29,16 @@ def _plain():
     return presenter, shown, written
 
 
-def test_response_prefix_is_blue_when_colours_are_enabled():
-    presenter, shown, _ = _coloured()
+def test_response_prefix_is_blue_when_colors_are_enabled():
+    presenter, shown, _ = _colored()
 
     presenter.show_response("Bonjour")
 
     assert f"{BLUE}iacli> {RESET}Bonjour" in shown[0]
 
 
-def test_thinking_prefix_is_cyan_and_its_text_is_not_coloured():
-    presenter, _, written = _coloured()
+def test_thinking_prefix_is_cyan_and_its_text_is_not_colored():
+    presenter, _, written = _colored()
 
     presenter.show_thinking("Je lis")
     presenter.end_thinking()
@@ -46,8 +46,8 @@ def test_thinking_prefix_is_cyan_and_its_text_is_not_coloured():
     assert "".join(written) == f"{CYAN}réflexion> {RESET}Je lis\n"
 
 
-def test_thinking_continuation_lines_stay_aligned_after_the_coloured_prefix():
-    presenter, _, written = _coloured()
+def test_thinking_continuation_lines_stay_aligned_after_the_colored_prefix():
+    presenter, _, written = _colored()
 
     presenter.show_thinking("un\ndeux")
 
@@ -55,7 +55,7 @@ def test_thinking_continuation_lines_stay_aligned_after_the_coloured_prefix():
 
 
 def test_tool_call_line_is_orange():
-    presenter, shown, _ = _coloured()
+    presenter, shown, _ = _colored()
 
     presenter.show_tool_call("read_file", {"path": "a.txt"})
 
@@ -63,14 +63,14 @@ def test_tool_call_line_is_orange():
 
 
 def test_tool_result_line_is_orange():
-    presenter, shown, _ = _coloured()
+    presenter, shown, _ = _colored()
 
     presenter.show_tool_result("read_file")
 
     assert shown[0] == f"{ORANGE}outil terminé> read_file{RESET}"
 
 
-def test_without_colours_the_prefixes_are_plain_text():
+def test_without_colors_the_prefixes_are_plain_text():
     presenter, shown, written = _plain()
 
     presenter.show_response("Bonjour")
@@ -85,7 +85,7 @@ def test_without_colours_the_prefixes_are_plain_text():
 
 
 def test_action_timing_line_is_grey():
-    presenter, shown, _ = _coloured()
+    presenter, shown, _ = _colored()
 
     presenter.show_action_timing("modèle", 1.5)
 
@@ -93,14 +93,14 @@ def test_action_timing_line_is_grey():
 
 
 def test_total_duration_line_is_grey():
-    presenter, shown, _ = _coloured()
+    presenter, shown, _ = _colored()
 
     presenter.show_total_duration(2.0)
 
     assert shown[0] == f"{GRAY}temps total> demande : {format_duration(2.0)}{RESET}"
 
 
-def test_timing_lines_stay_plain_without_colours():
+def test_timing_lines_stay_plain_without_colors():
     presenter, shown, _ = _plain()
 
     presenter.show_action_timing("modèle", 1.5)
@@ -144,7 +144,7 @@ def test_spinner_line_is_grey():
 
 
 def test_error_line_is_red():
-    presenter, shown, _ = _coloured()
+    presenter, shown, _ = _colored()
 
     presenter.show_error("boom")
 
@@ -152,7 +152,7 @@ def test_error_line_is_red():
 
 
 def test_refused_tool_line_is_red():
-    presenter, shown, _ = _coloured()
+    presenter, shown, _ = _colored()
 
     presenter.show_tool_refused("write_file", "refusé")
 
@@ -160,7 +160,7 @@ def test_refused_tool_line_is_red():
 
 
 def test_context_warning_line_is_yellow():
-    presenter, shown, _ = _coloured()
+    presenter, shown, _ = _colored()
 
     presenter.show_context_warning(1900, 2000)
 

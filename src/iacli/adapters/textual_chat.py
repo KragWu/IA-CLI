@@ -40,8 +40,8 @@ from iacli.domain.terminal_style import (
     ORANGE,
     RED,
     YELLOW,
-    progress_colour,
-    strip_colours,
+    progress_color,
+    strip_colors,
     tint,
 )
 from iacli.domain.text import neutralize_control_characters as safe
@@ -93,10 +93,10 @@ class TextualPresenter:
         render_diff: Callable[[str], str] | None = None,
         ask: Callable[[str], bool] | None = None,
         screen: "ChatScreen | None" = None,
-        colours: bool = False,
+        colors: bool = False,
     ) -> None:
         self._emit = emit
-        self._colours = colours
+        self._colors = colors
         self._screen = screen
         self._render_markdown = render_markdown
         self._render_diff = render_diff
@@ -118,7 +118,7 @@ class TextualPresenter:
         indented = thinking.replace("\n", "\n" + " " * len(THINKING_PREFIX))
         # En grisé : la réflexion ne doit pas se confondre avec la réponse. Les séquences
         # ANSI venues du modèle ont été neutralisées par `safe`.
-        if self._colours:
+        if self._colors:
             self._emit(f"{tint(THINKING_PREFIX, CYAN)}\x1b[2m{indented}\x1b[0m")
         else:
             self._emit(f"\x1b[2m{THINKING_PREFIX}{indented}\x1b[0m")
@@ -137,11 +137,11 @@ class TextualPresenter:
                 response = self._render_markdown(response)
         # Les lignes suivantes s'alignent sous le texte, après le préfixe.
         response = response.replace("\n", "\n" + " " * len(RESPONSE_PREFIX))
-        prefix = tint(RESPONSE_PREFIX, BLUE, self._colours)
+        prefix = tint(RESPONSE_PREFIX, BLUE, self._colors)
         self._emit(f"\n{prefix}{response}\n")
 
     def show_error(self, message: str) -> None:
-        self._emit(tint(f"erreur> {safe(message)}", RED, self._colours))
+        self._emit(tint(f"erreur> {safe(message)}", RED, self._colors))
 
     def show_notice(self, message: str) -> None:
         self._emit(safe(message))
@@ -157,22 +157,22 @@ class TextualPresenter:
     def show_tool_call(self, name: str, arguments: dict[str, object]) -> None:
         serialized = json.dumps(arguments, ensure_ascii=False)
         self._emit(
-            tint(f"outil> {safe(name)}({safe(serialized)})", ORANGE, self._colours)
+            tint(f"outil> {safe(name)}({safe(serialized)})", ORANGE, self._colors)
         )
 
     def show_tool_refused(self, name: str, reason: str) -> None:
-        self._emit(tint(f"refusé> {safe(name)} ({safe(reason)})", RED, self._colours))
+        self._emit(tint(f"refusé> {safe(name)} ({safe(reason)})", RED, self._colors))
 
     def show_tool_result(self, name: str) -> None:
-        self._emit(tint(f"outil terminé> {safe(name)}", ORANGE, self._colours))
+        self._emit(tint(f"outil terminé> {safe(name)}", ORANGE, self._colors))
 
     def show_action_timing(self, action: str, seconds: float) -> None:
         line = f"temps action> {safe(action)} : {format_duration(seconds)}"
-        self._emit(tint(line, GREY, self._colours))
+        self._emit(tint(line, GREY, self._colors))
 
     def show_total_duration(self, seconds: float) -> None:
         line = f"temps total> demande : {format_duration(seconds)}"
-        self._emit(tint(line, GREY, self._colours))
+        self._emit(tint(line, GREY, self._colors))
 
     def show_context_usage(self, used: int, limit: int) -> None:
         self.context_usage = (used, limit)
@@ -194,11 +194,11 @@ class TextualPresenter:
             f"{format_tokens(limit)} tokens, Ollama peut tronquer les plus "
             "anciens messages de la conversation."
         )
-        self._emit(tint(line, YELLOW, self._colours))
+        self._emit(tint(line, YELLOW, self._colors))
 
     def start_progress(self) -> None:
         if self._screen is None:
-            self._emit(tint("L'agent traite votre demande...", GREY, self._colours))
+            self._emit(tint("L'agent traite votre demande...", GREY, self._colors))
         else:  # l'indicateur animé affiche déjà ce message
             self._screen.start_progress()
 
@@ -397,7 +397,7 @@ class ChatApp(App[None]):
             render_diff=render_diff,
             ask=self._ask,
             screen=self,
-            colours=True,
+            colors=True,
         )
         self._session = create_session(self._presenter)
 
@@ -431,7 +431,7 @@ class ChatApp(App[None]):
 
     def _write(self, line: str) -> None:
         # Trace en texte brut : les couleurs sont pour l'écran seulement.
-        self.transcript.append(strip_colours(line))
+        self.transcript.append(strip_colors(line))
         # Seul le rendu markdown produit des séquences ANSI : le texte venu du modèle en est
         # débarrassé par `safe` avant d'y arriver.
         self.query_one("#log", RichLog).write(
@@ -618,7 +618,7 @@ class ChatApp(App[None]):
                 f"{self._progress_message} ({elapsed})..."
             )
             label.update(
-                Text.from_ansi(tint(line, progress_colour(self._progress_message)))
+                Text.from_ansi(tint(line, progress_color(self._progress_message)))
             )
 
     def _advance_spinner(self) -> None:

@@ -25,11 +25,11 @@ def tint(text: str, code: str, enabled: bool = True) -> str:
     return f"\x1b[{code}m{text}\x1b[0m"
 
 
-def progress_colour(message: str) -> str:
+def progress_color(message: str) -> str:
     """Couleur d'un message d'attente : jaune pour un réessai, gris sinon."""
     return YELLOW if RETRY_MARK in message else GREY
 
 
-def strip_colours(text: str) -> str:
+def strip_colors(text: str) -> str:
     """`text` sans ses codes couleur (pour garder une trace en texte brut)."""
     return _SGR.sub("", text)
