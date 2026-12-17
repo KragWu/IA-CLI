@@ -11,9 +11,9 @@ YELLOW = "\x1b[93m"
 RESET = "\x1b[0m"
 
 
-def _coloured():
+def _colored():
     lines = []
-    return TextualPresenter(emit=lines.append, colours=True), lines
+    return TextualPresenter(emit=lines.append, colors=True), lines
 
 
 def _plain():
@@ -22,7 +22,7 @@ def _plain():
 
 
 def test_response_prefix_is_blue():
-    presenter, lines = _coloured()
+    presenter, lines = _colored()
 
     presenter.show_response("Bonjour")
 
@@ -30,7 +30,7 @@ def test_response_prefix_is_blue():
 
 
 def test_tool_call_line_is_orange():
-    presenter, lines = _coloured()
+    presenter, lines = _colored()
 
     presenter.show_tool_call("read_file", {"path": "a.txt"})
 
@@ -38,7 +38,7 @@ def test_tool_call_line_is_orange():
 
 
 def test_tool_result_line_is_orange():
-    presenter, lines = _coloured()
+    presenter, lines = _colored()
 
     presenter.show_tool_result("read_file")
 
@@ -46,7 +46,7 @@ def test_tool_result_line_is_orange():
 
 
 def test_timing_lines_are_grey():
-    presenter, lines = _coloured()
+    presenter, lines = _colored()
 
     presenter.show_action_timing("modèle", 1.5)
     presenter.show_total_duration(2.0)
@@ -57,7 +57,7 @@ def test_timing_lines_are_grey():
 
 
 def test_error_and_refusal_lines_are_red():
-    presenter, lines = _coloured()
+    presenter, lines = _colored()
 
     presenter.show_error("panne")
     presenter.show_tool_refused("write_file", "refusé")
@@ -69,7 +69,7 @@ def test_error_and_refusal_lines_are_red():
 
 
 def test_context_warning_is_yellow():
-    presenter, lines = _coloured()
+    presenter, lines = _colored()
 
     presenter.show_context_warning(1900, 2000)
 
@@ -78,7 +78,7 @@ def test_context_warning_is_yellow():
 
 
 def test_thinking_prefix_is_cyan_and_the_body_stays_dim():
-    presenter, lines = _coloured()
+    presenter, lines = _colored()
 
     presenter.show_thinking("Je lis")
     presenter.end_thinking()
@@ -86,7 +86,7 @@ def test_thinking_prefix_is_cyan_and_the_body_stays_dim():
     assert lines == [f"{CYAN}réflexion> {RESET}\x1b[2mJe lis\x1b[0m"]
 
 
-def test_without_colours_lines_are_unchanged():
+def test_without_colors_lines_are_unchanged():
     presenter, lines = _plain()
 
     presenter.show_error("panne")
