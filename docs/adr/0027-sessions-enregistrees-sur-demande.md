@@ -17,6 +17,7 @@ L'issue #3 demande d'enregistrer chaque session (messages, métadonnées, checkp
 - L'invite système n'est pas enregistrée : elle est reconstruite avec le modèle et l'`IACLI.md` actuels. Un fichier qui en contient une est refusé.
 - Le mode d'exécution n'est pas restauré : un fichier ne peut pas réactiver le mode Auto.
 - Une session ne se reprend que depuis son projet. L'identifiant est validé avant de devenir un nom de fichier.
+- `/resume` sans identifiant fait choisir la session dans une liste interactive (port `ChatPresenter.choose_session` : `prompt_toolkit.choice` en console, une liste au-dessus de la saisie avec Textual) et la reprend aussitôt. Sans terminal interactif ou avec `-p`, la liste est affichée en texte. `prompt-toolkit` passe à `>=3.0.52` pour `choice`.
 - `/clear` ouvre une nouvelle session sans écraser l'ancienne.
 - `-p` et `bench` n'enregistrent rien.
 - **Purge au lancement du chat** : les fichiers non modifiés depuis `session_retention_days` jours (30 par défaut, 0 : jamais) sont supprimés, même si l'enregistrement est désactivé. Cela limite la durée d'exposition des secrets.

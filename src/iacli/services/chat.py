@@ -48,9 +48,8 @@ CONTEXT_WARNING_RATIO = 0.8
 # Extrait de l'erreur 400 d'Ollama quand la demande ne tient pas dans `num_ctx`.
 _CONTEXT_OVERFLOW = "longer than the context length"
 _REMOVED_OUTPUT = "[sortie retirée de l'historique : trop grande pour le contexte]"
-# Sessions montrées par `/resume` sans argument, et longueur de leur première demande.
+# Sessions proposées par `/resume` sans argument.
 _LISTED_SESSIONS = 20
-_LISTED_REQUEST_LENGTH = 60
 _SESSIONS_DISABLED = (
     "Les sessions ne sont pas enregistrées : ajoutez save_sessions = true dans la "
     "section [chat] de config.toml."
@@ -377,13 +376,9 @@ class ChatSession:
         if not summaries:
             self._presenter.show_notice("Aucune session enregistrée pour ce projet.")
             return
-        self._presenter.show_notice("Sessions de ce projet (/resume identifiant) :")
-        for summary in summaries[:_LISTED_SESSIONS]:
-            request = " ".join(summary.first_request.split())
-            if len(request) > _LISTED_REQUEST_LENGTH:
-                request = request[: _LISTED_REQUEST_LENGTH - 1] + "…"
-            date = summary.updated_at.replace("T", " ")[:16]
-            self._presenter.show_notice(f"  {summary.session_id}  {date}  {request}")
+        chosen = self._presenter.choose_session(summaries[:_LISTED_SESSIONS])
+        if chosen is not None:
+            self._resume(chosen)
 
     def _run_turn(self, user_input: str) -> None:
         presenter = self._presenter
