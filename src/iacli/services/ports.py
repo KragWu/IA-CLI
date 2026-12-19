@@ -117,6 +117,12 @@ class ChatPresenter(Protocol):
 
     def show_response(self, response: str) -> None: ...
 
+    def choose_session(self, summaries: Sequence[SessionSummary]) -> str | None:
+        """Fait choisir une session à reprendre et renvoie son identifiant, ou None si
+        l'utilisateur annule. Un affichage sans choix possible (`-p`, sortie redirigée) montre
+        la liste en texte et renvoie None."""
+        ...
+
     def show_user_message(self, text: str) -> None:
         """Réaffiche une demande de l'utilisateur (session reprise)."""
         ...

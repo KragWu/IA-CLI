@@ -10,6 +10,7 @@ from typing import TextIO
 
 from iacli.domain.commands import SlashCommand
 from iacli.domain.execution_mode import ExecutionMode
+from iacli.domain.session import SessionSummary, session_list_lines
 from iacli.domain.status import (
     PromptStatus,
     context_percent,
@@ -71,7 +72,10 @@ class CliChatPresenter:
         prompt_fn: Callable[[str], str] | None = None,
         write_fn: Callable[[str], None] = _write_to_stdout,
         colors: bool = False,
+        choose_session_fn: Callable[[Sequence[SessionSummary]], str | None]
+        | None = None,
     ) -> None:
+        self._choose_session = choose_session_fn
         self._write = write_fn
         self._colors = colors
         self._thinking = False
@@ -133,6 +137,14 @@ class CliChatPresenter:
             rendered = _render_or_plain(self._render_markdown, response)
             response = rendered.replace("\n", "\n" + indent)
         self._emit(f"\n{tint(RESPONSE_PREFIX, BLUE, self._colors)}{response}\n")
+
+    def choose_session(self, summaries: Sequence[SessionSummary]) -> str | None:
+        """Liste interactive dans un terminal ; en texte quand elle n'est pas disponible."""
+        if self._choose_session is not None:
+            return self._choose_session(summaries)
+        for line in session_list_lines(summaries):
+            self.show_notice(line)
+        return None
 
     def show_user_message(self, text: str) -> None:
         self._emit(f"vous> {safe(text)}")

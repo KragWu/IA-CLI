@@ -108,7 +108,9 @@ Par défaut, l'historique de la conversation reste en mémoire et disparaît à 
 `save_sessions = true` dans la section `[chat]`, chaque conversation est enregistrée après chaque tour dans le dossier
 `sessions`, à côté de `config.toml` :
 
-- `/resume` liste les sessions du projet (identifiant, date, première demande) ;
+- `/resume` ouvre la liste des sessions du projet (20 au plus, la plus récente d'abord ; identifiant, date, première
+  demande) : `↑` et `↓` déplacent la sélection, `Entrée` reprend la session choisie, `Échap` ou `Ctrl+C` annulent. Dans
+  un terminal redirigé et avec `-p`, la liste est affichée en texte, sans choix ;
 - `/resume <identifiant>` réaffiche une session et la continue, avec le modèle, l'`IACLI.md` et le mode actuels ;
 - `/clear` commence une nouvelle session, l'ancienne reste disponible ;
 - une session ne se reprend que depuis le dossier du projet où elle a été créée ;
