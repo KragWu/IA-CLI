@@ -13,7 +13,7 @@ dependencies = [
     "langchain-ollama>=1.1,<2",
     "langgraph>=1.2,<2",
     "markdown-it-py>=3,<5",
-    "prompt-toolkit>=3,<4",
+    "prompt-toolkit>=3.0.52,<4",
     "rich>=13,<16",
     "textual>=8,<9",
 ]

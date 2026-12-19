@@ -16,6 +16,7 @@ from typing import Literal
 
 from iacli import __version__
 from iacli.domain.commands import SlashCommand
+from iacli.domain.session import SessionSummary, session_list_lines
 from iacli.domain.status import context_percent, format_duration, format_tokens
 from iacli.domain.text import neutralize_control_characters as safe
 
@@ -170,6 +171,14 @@ class HeadlessPresenter:
         self._failed = True
         self._error_message = message
         self._error(f"[iacli] Erreur : {safe(message)}")
+
+    def choose_session(self, summaries: Sequence[SessionSummary]) -> str | None:
+        for line in session_list_lines(summaries):
+            self.show_notice(line)
+        return None
+
+    def show_user_message(self, text: str) -> None:
+        self._error(f"[iacli] vous> {safe(text)}")
 
     def show_notice(self, message: str) -> None:
         self._error(f"[iacli] {safe(message)}")

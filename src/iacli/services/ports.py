@@ -14,6 +14,8 @@ from iacli.domain.config import ConfigurationState, OllamaSettings
 from iacli.domain.events import DownloadProgress, InitializationEvent
 from iacli.domain.execution_mode import ExecutionMode
 from iacli.domain.models import ModelInfo
+from iacli.domain.session import SessionSummary
+from iacli.services.session import SavedSession
 
 if TYPE_CHECKING:
     # Seulement pour le typage : importer LangChain à l'exécution ralentirait `--help` et `init`.
@@ -115,6 +117,16 @@ class ChatPresenter(Protocol):
 
     def show_response(self, response: str) -> None: ...
 
+    def choose_session(self, summaries: Sequence[SessionSummary]) -> str | None:
+        """Fait choisir une session à reprendre et renvoie son identifiant, ou None si
+        l'utilisateur annule. Un affichage sans choix possible (`-p`, sortie redirigée) montre
+        la liste en texte et renvoie None."""
+        ...
+
+    def show_user_message(self, text: str) -> None:
+        """Réaffiche une demande de l'utilisateur (session reprise)."""
+        ...
+
     def show_thinking(self, text: str) -> None:
         """Morceau de la réflexion d'un modèle « thinking », au fil de sa génération
         (ADR 0020). Ce n'est pas la réponse."""
@@ -209,6 +221,22 @@ class HistoryStore(Protocol):
     def load(self) -> list[str]: ...
 
     def append(self, text: str) -> None: ...
+
+
+class SessionStore(Protocol):
+    """Sessions enregistrées (ADR 0027)."""
+
+    def save(self, session: SavedSession) -> None:
+        """Crée ou remplace la session ; `OSError` si l'écriture échoue."""
+        ...
+
+    def load(self, session_id: str) -> SavedSession:
+        """`SessionError` si l'identifiant est invalide, inconnu ou le fichier illisible."""
+        ...
+
+    def summaries(self) -> list[SessionSummary]:
+        """Sessions lisibles, de la plus récente à la plus ancienne."""
+        ...
 
 
 class ToolsFactory(Protocol):

@@ -5,6 +5,7 @@ from pathlib import Path
 
 from iacli.domain.config import (
     DEFAULT_NUM_CTX,
+    DEFAULT_SESSION_RETENTION_DAYS,
     AutoSettings,
     ChatSettings,
     ConfigurationState,
@@ -33,6 +34,12 @@ end_of_line = "auto"
 # (flèches haut et bas entre deux sessions). Désactivé par défaut : un secret collé
 # dans le chat resterait sur le disque.
 save_history = false
+# Enregistrer en clair les conversations (messages, réponses, contenu des fichiers lus)
+# dans le dossier `sessions`, pour les reprendre avec /resume. Désactivé par défaut.
+save_sessions = false
+# Au lancement du chat, supprimer les sessions non modifiées depuis ce nombre de jours
+# (0 : ne jamais supprimer).
+session_retention_days = 30
 
 [auto]
 # Mode Auto (`--mode auto`) : commandes shell qui redemandent une confirmation, en plus de
@@ -59,6 +66,8 @@ _DEFAULTS: dict[str, str | int | bool | tuple[str, ...]] = {
     **_DEFAULT_OLLAMA,
     "end_of_line": EndOfLine.AUTO.value,
     "save_history": False,
+    "save_sessions": False,
+    "session_retention_days": DEFAULT_SESSION_RETENTION_DAYS,
     "shell_denylist": (),
 }
 
@@ -90,7 +99,13 @@ class FileConfigurationGateway:
             num_ctx=num_ctx,
         )
         files = FileSettings(end_of_line=EndOfLine(str(values["end_of_line"])))
-        chat = ChatSettings(save_history=bool(values["save_history"]))
+        retention_days = values["session_retention_days"]
+        assert isinstance(retention_days, int)
+        chat = ChatSettings(
+            save_history=bool(values["save_history"]),
+            save_sessions=bool(values["save_sessions"]),
+            session_retention_days=retention_days,
+        )
         denylist = values["shell_denylist"]
         assert isinstance(denylist, tuple)
         auto = AutoSettings(shell_denylist=denylist)
@@ -142,12 +157,20 @@ class FileConfigurationGateway:
             chat = document.get("chat", {})
             if not isinstance(chat, dict):
                 raise ValueError("La section [chat] doit être une table TOML.")
-            save_history = chat.get("save_history", False)
-            if not isinstance(save_history, bool):
+            for key in ("save_history", "save_sessions"):
+                enabled = chat.get(key, False)
+                if not isinstance(enabled, bool):
+                    raise ValueError(
+                        f"La valeur chat.{key} doit être un booléen (true ou false)."
+                    )
+                values[key] = enabled
+            days = chat.get("session_retention_days", DEFAULT_SESSION_RETENTION_DAYS)
+            if isinstance(days, bool) or not isinstance(days, int) or days < 0:
                 raise ValueError(
-                    "La valeur chat.save_history doit être un booléen (true ou false)."
+                    "La valeur chat.session_retention_days doit être un entier positif "
+                    "ou nul."
                 )
-            values["save_history"] = save_history
+            values["session_retention_days"] = days
             auto = document.get("auto", {})
             if not isinstance(auto, dict):
                 raise ValueError("La section [auto] doit être une table TOML.")

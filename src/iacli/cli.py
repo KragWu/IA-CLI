@@ -18,7 +18,12 @@ from iacli.infrastructure.history import FileHistoryStore
 from iacli.infrastructure.ollama import OllamaClient
 from iacli.infrastructure.system import LocalSystemGateway
 from iacli.services.initialize import InitializeApplication
-from iacli.services.ports import ChatPresenter, OllamaGateway, ToolsFactory
+from iacli.services.ports import (
+    ChatPresenter,
+    OllamaGateway,
+    SessionStore,
+    ToolsFactory,
+)
 
 # Démarrage rapide : LangChain, LangGraph, `rich`, `prompt_toolkit` et Textual coûtent
 # plusieurs secondes d'import. Ils ne sont importés (dans les fonctions ci-dessous) que par
@@ -165,6 +170,16 @@ def handle_chat(args: argparse.Namespace) -> int | None:
     history_path = (
         configuration.directory / "history" if configuration.chat.save_history else None
     )
+    from iacli.infrastructure.session_store import FileSessionStore
+
+    sessions = FileSessionStore(configuration.directory / "sessions")
+    # Purge même si l'enregistrement est désactivé : les anciens fichiers restent exposés.
+    retention_days = configuration.chat.session_retention_days
+    if removed := sessions.purge(retention_days):
+        CliPresenter().report_progress(
+            f"{removed} session(s) de plus de {retention_days} jours supprimée(s)."
+        )
+    session_store = sessions if configuration.chat.save_sessions else None
     if use_tui:
         run_tui(
             create_tui_app(
@@ -175,6 +190,7 @@ def handle_chat(args: argparse.Namespace) -> int | None:
                 tools_factory=tools_factory,
                 context_limit=num_ctx,
                 history_path=history_path,
+                session_store=session_store,
                 mode=mode,
                 shell_denylist=configuration.auto.shell_denylist,
             )
@@ -190,6 +206,7 @@ def handle_chat(args: argparse.Namespace) -> int | None:
         context_limit=num_ctx,
         mode=mode,
         shell_denylist=configuration.auto.shell_denylist,
+        session_store=session_store,
     )
     return None
 
@@ -381,6 +398,7 @@ def create_tui_app(
     history_path: Path | None = None,
     mode: ExecutionMode = ExecutionMode.INTERACTIVE,
     shell_denylist: tuple[str, ...] = (),
+    session_store: SessionStore | None = None,
 ) -> "ChatApp":
     """Application Textual (option `--tui`), câblée avec la session de chat."""
     from iacli.adapters.terminal_render import render_diff, render_markdown
@@ -398,6 +416,7 @@ def create_tui_app(
             context_limit=context_limit,
             mode=mode,
             shell_denylist=shell_denylist,
+            session_store=session_store,
         )
 
     return ChatApp(
@@ -419,7 +438,10 @@ def create_chat_presenter(history_path: Path | None) -> CliChatPresenter:
     """Presenter du chat : rendu riche et saisie avancée seulement dans un terminal interactif.
 
     Redirigé (tube, fichier, tests), il garde `input` et un affichage en texte brut."""
-    from iacli.adapters.terminal_input import create_prompt_input
+    from iacli.adapters.terminal_input import (
+        create_prompt_input,
+        create_session_chooser,
+    )
     from iacli.adapters.terminal_render import (
         render_diff,
         render_markdown,
@@ -436,12 +458,15 @@ def create_chat_presenter(history_path: Path | None) -> CliChatPresenter:
         presenter.cycle_mode()
 
     prompt_fn = None
+    chooser = None
     if ansi_output and sys.stdin.isatty():
         try:
             prompt_fn = create_prompt_input(COMMANDS, history_path, status, cycle_mode)
+            chooser = create_session_chooser()
         except Exception:
             # Console sans tampon d'écran utilisable (certains émulateurs) : saisie simple.
             prompt_fn = None
+            chooser = None
     presenter = CliChatPresenter(
         prompt_fn=prompt_fn,
         render_markdown=(
@@ -449,6 +474,7 @@ def create_chat_presenter(history_path: Path | None) -> CliChatPresenter:
         ),
         render_diff=render_diff if ansi_output else None,
         colors=ansi_output,
+        choose_session_fn=chooser,
     )
     return presenter
 

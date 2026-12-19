@@ -18,6 +18,7 @@ from prompt_toolkit.history import FileHistory, History, InMemoryHistory
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.key_binding.key_processor import KeyPressEvent
 from prompt_toolkit.lexers import Lexer
+from prompt_toolkit.shortcuts import choice
 from prompt_toolkit.styles import Style
 
 from iacli.domain.commands import (
@@ -27,12 +28,14 @@ from iacli.domain.commands import (
     parse_input,
     resolve_enter,
 )
+from iacli.domain.session import SessionSummary, format_session_line
 from iacli.domain.status import (
     PromptStatus,
     context_level,
     context_percent,
     format_tokens,
 )
+from iacli.domain.text import neutralize_control_characters as safe
 
 STYLE = Style.from_dict(
     {
@@ -223,3 +226,29 @@ def create_prompt_input(
         return session.prompt([("class:prompt", prompt)])
 
     return read
+
+
+def create_session_chooser() -> Callable[[Sequence[SessionSummary]], str | None]:
+    """Liste de `/resume` : ↑ et ↓ déplacent, Entrée choisit, Échap ou Ctrl+C annulent (None)."""
+
+    def choose(summaries: Sequence[SessionSummary]) -> str | None:
+        bindings = KeyBindings()
+
+        @bindings.add("escape", eager=True)
+        def _cancel(event: KeyPressEvent) -> None:
+            event.app.exit(exception=KeyboardInterrupt)
+
+        try:
+            return choice(
+                "Reprendre quelle session ? (↑ ↓ Entrée, Échap annule)",
+                options=[
+                    (summary.session_id, safe(format_session_line(summary)))
+                    for summary in summaries
+                ],
+                key_bindings=bindings,
+                style=STYLE,
+            )
+        except (KeyboardInterrupt, EOFError):
+            return None
+
+    return choose

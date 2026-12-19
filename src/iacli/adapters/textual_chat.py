@@ -27,6 +27,11 @@ from iacli.domain.commands import (
     resolve_enter,
 )
 from iacli.domain.history import InputHistory
+from iacli.domain.session import (
+    SessionSummary,
+    format_session_line,
+    session_list_lines,
+)
 from iacli.domain.status import (
     context_level,
     context_percent,
@@ -94,8 +99,10 @@ class TextualPresenter:
         ask: Callable[[str], bool] | None = None,
         screen: "ChatScreen | None" = None,
         colors: bool = False,
+        choose: Callable[[Sequence[SessionSummary]], str | None] | None = None,
     ) -> None:
         self._emit = emit
+        self._choose = choose
         self._colors = colors
         self._screen = screen
         self._render_markdown = render_markdown
@@ -139,6 +146,17 @@ class TextualPresenter:
         response = response.replace("\n", "\n" + " " * len(RESPONSE_PREFIX))
         prefix = tint(RESPONSE_PREFIX, BLUE, self._colors)
         self._emit(f"\n{prefix}{response}\n")
+
+    def choose_session(self, summaries: Sequence[SessionSummary]) -> str | None:
+        """Liste interactive au-dessus de la saisie ; en texte sans `choose`."""
+        if self._choose is not None:
+            return self._choose(summaries)
+        for line in session_list_lines(summaries):
+            self.show_notice(line)
+        return None
+
+    def show_user_message(self, text: str) -> None:
+        self._emit(f"vous> {safe(text)}")
 
     def show_error(self, message: str) -> None:
         self._emit(tint(f"erreur> {safe(message)}", RED, self._colors))
@@ -381,6 +399,10 @@ class ChatApp(App[None]):
         self._cancel_requested = False
         self._turn_id = 0
         self._pending_answer: Callable[[bool], None] | None = None
+        # Liste de `/resume` en cours : sessions, ligne choisie, et suite à donner au choix.
+        self._choice: (
+            tuple[list[SessionSummary], int, Callable[[str | None], None]] | None
+        ) = None
         self._model_name = ""
         self._context_usage: tuple[int, int] | None = None
         self._progress_active = False
@@ -398,6 +420,7 @@ class ChatApp(App[None]):
             ask=self._ask,
             screen=self,
             colors=True,
+            choose=self._choose_session,
         )
         self._session = create_session(self._presenter)
 
@@ -657,9 +680,69 @@ class ChatApp(App[None]):
         if finish is not None:
             finish(accepted)
 
+    def _choose_session(self, summaries: Sequence[SessionSummary]) -> str | None:
+        """Affiche la liste et attend le choix ; appelé depuis le thread de travail."""
+        answered = threading.Event()
+        answer: list[str | None] = []
+
+        def finish(session_id: str | None) -> None:
+            answer.append(session_id)
+            answered.set()
+
+        if not self._call_ui(self._open_choice, list(summaries), finish):
+            return None
+        answered.wait()
+        return answer[0]
+
+    def _open_choice(
+        self, summaries: list[SessionSummary], finish: Callable[[str | None], None]
+    ) -> None:
+        if self._cancel_requested:
+            finish(None)
+            return
+        self._choice = (summaries, 0, finish)
+        self._draw_choice()
+
+    def _draw_choice(self) -> None:
+        if self._choice is None:
+            return
+        summaries, selected, _ = self._choice
+        lines = ["Reprendre quelle session ? (↑ ↓ Entrée, Échap annule)"]
+        lines += [
+            f"{'>' if index == selected else ' '} {safe(format_session_line(summary))}"
+            for index, summary in enumerate(summaries)
+        ]
+        label = self.query_one("#question", Label)
+        label.update(Text("\n".join(lines)))
+        label.display = True
+
+    def _end_choice(self, session_id: str | None) -> None:
+        choice, self._choice = self._choice, None
+        self.query_one("#question", Label).display = False
+        if choice is not None:
+            choice[2](session_id)
+
+    def _on_choice_key(self, key: str) -> None:
+        assert self._choice is not None
+        summaries, selected, finish = self._choice
+        if key == "enter":
+            self._end_choice(summaries[selected].session_id)
+        elif key == "escape":
+            self._end_choice(None)
+        elif key in {"up", "down"}:
+            step = -1 if key == "up" else 1
+            selected = min(max(selected + step, 0), len(summaries) - 1)
+            self._choice = (summaries, selected, finish)
+            self._draw_choice()
+
     def on_key(self, event: events.Key) -> None:
         """Pendant une question : `o` ou `y` accepte, `n`, Entrée ou Échap refuse (refus par
         défaut) ; les autres touches sont ignorées."""
+        if self._choice is not None:
+            event.stop()
+            event.prevent_default()
+            self._on_choice_key(event.key)
+            return
         if self._pending_answer is None:
             return
         event.stop()
@@ -683,12 +766,17 @@ class ChatApp(App[None]):
         finish, self._pending_answer = self._pending_answer, None
         if finish is not None:
             finish(False)
+        if self._choice is not None:
+            self._choice[2](None)
+            self._choice = None
         # Le tour en cours ne doit pas continuer (outils, commandes) une fois l'interface fermée.
         self._session.cancel()
 
     def _refuse_confirmation(self) -> None:
         if self._pending_answer is not None:
             self._answer(False)
+        if self._choice is not None:
+            self._end_choice(None)
 
     def _apply_cancel(self, turn_id: int) -> None:
         """Transmet l'annulation à la session ; si le thread du tour n'est pas encore entré dans
