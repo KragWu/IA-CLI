@@ -169,6 +169,10 @@ class TextualPresenter:
         for command in commands:
             self._emit(f"  {command.name:<10} {command.description}")
 
+    def show_diff(self, diff: str, stat: bool = False) -> None:
+        text = safe(diff)
+        self._emit(text if stat else self._render_diff_or_plain(text))
+
     def show_cancelled(self) -> None:
         self._emit("Génération annulée")
 

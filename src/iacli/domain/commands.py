@@ -27,6 +27,11 @@ COMMANDS = (
         "Liste les sessions enregistrées ou en reprend une (/resume identifiant)",
         accepts_arguments=True,
     ),
+    SlashCommand(
+        "/diff",
+        "Affiche les modifications du projet depuis le début de la session (/diff --stat)",
+        accepts_arguments=True,
+    ),
     SlashCommand("/exit", "Termine la conversation"),
     SlashCommand("/quit", "Termine la conversation (comme /exit)"),
 )

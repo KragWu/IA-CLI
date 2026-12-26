@@ -89,12 +89,27 @@ Dans un terminal interactif, l'invite `vous>` offre :
 
 Redirigée (tube, fichier), la saisie se limite à une ligne lue sur l'entrée standard et l'affichage reste en texte brut.
 
+### Voir les modifications de la session (`/diff`)
+
+`/diff` affiche, en diff unifié coloré, tout ce qui a changé dans le projet depuis le début de la session : vos
+modifications comme celles de l'agent. `/diff --stat` n'affiche que le résumé (fichiers touchés, lignes ajoutées et
+supprimées), pratique pour repérer les fichiers à regarder avant un gros diff.
+
+- Il faut que le projet soit dans un dépôt Git (la commande `git` est un prérequis d'iacli). Sinon, `/diff` le dit et rien
+  d'autre n'est affecté.
+- Le point de départ est pris à l'ouverture de la session : les changements déjà présents à ce moment ne sont pas
+  montrés. Les nouveaux fichiers sont inclus, les fichiers ignorés par `.gitignore` non. L'index, les réserves (`stash`)
+  et l'historique Git ne sont jamais modifiés.
+- Un diff plus long que le terminal s'ouvre dans un pager (`less`, `q` pour quitter) sous Linux et macOS ; sous Windows il
+  défile dans le terminal. Au-delà de 2 000 lignes, la fin est coupée et `git diff` permet de tout voir.
+- `/diff` n'existe pas en mode non interactif (`-p`).
+
 ### Quitter
 
 - `/exit` ou `/quit` (insensible à la casse) ferme la conversation.
 - `/help` liste les commandes ; `/clear` efface l'historique (les instructions sont conservées) ; `/context` rappelle
   l'occupation du contexte au dernier tour mesuré ; `/mode` affiche ou change le [mode d'exécution](#modes-dexécution) (après un tour réussi sans mesure d'Ollama, la barre d'état et `/context`
-  l'oublient plutôt que d'afficher un chiffre périmé ; un tour annulé par `Ctrl+C` ne rapporte aucune mesure). Seules `/mode` et `/resume` acceptent un argument : une autre commande connue suivie de texte (`/clear et une question`, même sur une autre
+  l'oublient plutôt que d'afficher un chiffre périmé ; un tour annulé par `Ctrl+C` ne rapporte aucune mesure). Seules `/mode`, `/resume` et `/diff` acceptent un argument : une autre commande connue suivie de texte (`/clear et une question`, même sur une autre
   ligne) est refusée avec une erreur, et rien n'est exécuté ni envoyé, pour ne jamais perdre une saisie en silence. Un mot
   de la forme `/nom` inconnu, **seul**, est aussi une erreur ; suivi de texte (`/tmp contient quoi ?`) ou sous forme de
   chemin (`/etc/hosts`), c'est un message normal. La coloration de la saisie suit la même règle (rouge = refusé).

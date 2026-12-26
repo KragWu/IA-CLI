@@ -180,6 +180,9 @@ class HeadlessPresenter:
     def show_user_message(self, text: str) -> None:
         self._error(f"[iacli] vous> {safe(text)}")
 
+    def show_diff(self, diff: str, stat: bool = False) -> None:
+        self._error(safe(diff))
+
     def show_notice(self, message: str) -> None:
         self._error(f"[iacli] {safe(message)}")
 

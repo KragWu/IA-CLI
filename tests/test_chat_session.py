@@ -384,3 +384,184 @@ def test_other_sessions_keep_the_common_prompt(tmp_path):
         tmp_path, "granite4.1:8b"
     )
     assert "permission" not in _system_prompt(tmp_path, "qwen3:8b")
+
+
+class FakeWorkspaceDiff:
+    def __init__(self, diff="", error=None, snapshot_error=None):
+        self._diff = diff
+        self._error = error
+        self._snapshot_error = snapshot_error
+        self.snapshots = 0
+        self.stats = []
+
+    def snapshot(self):
+        if self._snapshot_error:
+            raise self._snapshot_error
+        self.snapshots += 1
+
+    def diff(self, stat=False):
+        self.stats.append(stat)
+        if self._error:
+            raise self._error
+        return self._diff
+
+
+def _diff_session(tmp_path, workspace_diff):
+    output = []
+    presenter = CliChatPresenter(input_fn=_no_prompt, output_fn=output.append)
+    session = ChatSession(
+        FakeChatModel(),
+        tmp_path,
+        "",
+        "fake-model",
+        presenter=presenter,
+        tools_factory=create_workspace_tools,
+        workspace_diff=workspace_diff,
+    )
+    return session, output
+
+
+def test_the_snapshot_is_taken_when_the_session_is_created(tmp_path):
+    workspace_diff = FakeWorkspaceDiff()
+
+    _diff_session(tmp_path, workspace_diff)
+
+    assert workspace_diff.snapshots == 1
+
+
+def test_diff_shows_the_changes_of_the_session(tmp_path):
+    session, output = _diff_session(tmp_path, FakeWorkspaceDiff("+ligne ajoutée"))
+
+    assert session.handle("/diff") is True
+
+    assert "+ligne ajoutée" in "\n".join(output)
+
+
+def test_diff_stat_asks_for_the_summary(tmp_path):
+    workspace_diff = FakeWorkspaceDiff(" a.txt | 1 +")
+    session, output = _diff_session(tmp_path, workspace_diff)
+
+    session.handle("/diff --stat")
+
+    assert workspace_diff.stats == [True]
+    assert "a.txt" in "\n".join(output)
+
+
+def test_diff_says_when_nothing_changed(tmp_path):
+    session, output = _diff_session(tmp_path, FakeWorkspaceDiff(""))
+
+    session.handle("/diff")
+
+    assert any("aucune modification" in line for line in output)
+
+
+def test_diff_with_an_unknown_argument_prints_the_usage(tmp_path):
+    workspace_diff = FakeWorkspaceDiff("+x")
+    session, output = _diff_session(tmp_path, workspace_diff)
+
+    session.handle("/diff --nope")
+
+    assert workspace_diff.stats == []
+    assert any("/diff --stat" in line for line in output)
+
+
+def test_diff_reports_an_unavailable_repository(tmp_path):
+    from iacli.domain.workspace_diff import WorkspaceDiffError
+
+    session, output = _diff_session(
+        tmp_path,
+        FakeWorkspaceDiff(snapshot_error=WorkspaceDiffError("pas de dépôt Git")),
+    )
+
+    assert session.handle("/diff") is True
+
+    assert any("pas de dépôt Git" in line for line in output)
+
+
+def test_diff_reports_a_failure_of_the_diff_itself(tmp_path):
+    from iacli.domain.workspace_diff import WorkspaceDiffError
+
+    session, output = _diff_session(
+        tmp_path, FakeWorkspaceDiff(error=WorkspaceDiffError("git diff a échoué"))
+    )
+
+    session.handle("/diff")
+
+    assert any("git diff a échoué" in line for line in output)
+
+
+def test_a_long_diff_is_cut_with_a_pointer_to_git(tmp_path):
+    long_diff = "\n".join(f"+ligne {i}" for i in range(2500))
+    session, output = _diff_session(tmp_path, FakeWorkspaceDiff(long_diff))
+
+    session.handle("/diff")
+
+    text = "\n".join(output)
+    assert "+ligne 1999" in text and "+ligne 2000" not in text
+    assert "500" in text and "git diff" in text
+
+
+def test_diff_is_unavailable_without_a_workspace_diff(tmp_path):
+    session, output = _session(tmp_path)
+
+    session.handle("/diff")
+
+    assert any("indisponible" in line for line in output)
+
+
+def test_diff_is_listed_in_the_help():
+    from iacli.domain.commands import COMMANDS
+
+    diff = next(c for c in COMMANDS if c.name == "/diff")
+    assert diff.accepts_arguments is True
+
+
+def _pager_presenter(pager, height, output):
+    return CliChatPresenter(
+        input_fn=_no_prompt,
+        output_fn=output.append,
+        pager=pager,
+        page_height=lambda: height,
+    )
+
+
+def test_a_diff_taller_than_the_terminal_goes_through_the_pager():
+    output, paged = [], []
+    presenter = _pager_presenter(paged.append, 5, output)
+
+    presenter.show_diff("\n".join(f"+l{i}" for i in range(20)))
+
+    assert len(paged) == 1 and "+l19" in paged[0]
+    assert output == []
+
+
+def test_a_short_diff_is_printed_without_the_pager():
+    output, paged = [], []
+    presenter = _pager_presenter(paged.append, 50, output)
+
+    presenter.show_diff("+une\n+deux")
+
+    assert paged == []
+    assert "+deux" in "\n".join(output)
+
+
+def test_a_failing_pager_falls_back_to_printing_the_diff():
+    output = []
+
+    def broken(_text):
+        raise OSError("pager introuvable")
+
+    presenter = _pager_presenter(broken, 2, output)
+
+    presenter.show_diff("+a\n+b\n+c\n+d")
+
+    assert "+d" in "\n".join(output)
+
+
+def test_the_control_characters_of_a_diff_are_neutralized():
+    output = []
+    presenter = _pager_presenter(None, 50, output)
+
+    presenter.show_diff("+\x1b[31mrouge")
+
+    assert "\x1b" not in "\n".join(output).replace("\\x1b", "")
