@@ -1,6 +1,7 @@
 """Adapter console du chat : invite, affichage, confirmations et indicateur animé."""
 
 import json
+import shutil
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -74,8 +75,12 @@ class CliChatPresenter:
         colors: bool = False,
         choose_session_fn: Callable[[Sequence[SessionSummary]], str | None]
         | None = None,
+        pager: Callable[[str], None] | None = None,
+        page_height: Callable[[], int] = lambda: shutil.get_terminal_size().lines,
     ) -> None:
         self._choose_session = choose_session_fn
+        self._pager = pager
+        self._page_height = page_height
         self._write = write_fn
         self._colors = colors
         self._thinking = False
@@ -177,6 +182,19 @@ class CliChatPresenter:
         self._emit("Commandes disponibles :")
         for command in commands:
             self._emit(f"  {command.name:<10} {command.description}")
+
+    def show_diff(self, diff: str, stat: bool = False) -> None:
+        text = safe(diff)
+        if self._render_diff is not None and not stat:
+            text = _render_or_plain(self._render_diff, text)
+        if self._pager is not None and text.count("\n") >= self._page_height():
+            self.stop_progress()
+            try:
+                self._pager(text)
+            except OSError:
+                self._emit(text)  # pager introuvable ou fermé : le diff n'est pas perdu
+            return
+        self._emit(text)
 
     def show_cancelled(self) -> None:
         self._emit("Génération annulée")

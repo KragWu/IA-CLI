@@ -31,12 +31,14 @@ from iacli.domain.model_profiles import (
 from iacli.domain.session import SessionError
 from iacli.domain.shell_denylist import denied_command
 from iacli.domain.status import format_tokens
+from iacli.domain.workspace_diff import WorkspaceDiffError, limit_diff_lines
 from iacli.services.agent_graph import AgentState, build_control_graph
 from iacli.services.ports import (
     ChatPresenter,
     ConsolePresenter,
     SessionStore,
     ToolsFactory,
+    WorkspaceDiff,
 )
 from iacli.services.session import SavedSession
 from iacli.services.tool_call_parser import is_tool_call_feedback
@@ -50,6 +52,8 @@ _CONTEXT_OVERFLOW = "longer than the context length"
 _REMOVED_OUTPUT = "[sortie retirée de l'historique : trop grande pour le contexte]"
 # Sessions proposées par `/resume` sans argument.
 _LISTED_SESSIONS = 20
+_DIFF_UNAVAILABLE = "diff> /diff est indisponible dans ce mode."
+_DIFF_USAGE = "Usage : /diff, ou /diff --stat pour un résumé."
 _SESSIONS_DISABLED = (
     "Les sessions ne sont pas enregistrées : ajoutez save_sessions = true dans la "
     "section [chat] de config.toml."
@@ -84,6 +88,8 @@ class ChatSession:
     mode d'exécution de départ (ADR 0025), que `/mode` change en cours de session.
     `shell_denylist` complète la liste noire du mode Auto (ADR 0026). `session_store`
     (None : rien n'est écrit) enregistre l'historique après chaque tour (ADR 0027).
+    `workspace_diff` (None : `/diff` indisponible) prend à la création de la session
+    l'instantané de départ que `/diff` compare à l'état du projet (ADR 0028).
     """
 
     def __init__(
@@ -99,9 +105,11 @@ class ChatSession:
         mode: ExecutionMode = ExecutionMode.INTERACTIVE,
         shell_denylist: Sequence[str] = (),
         session_store: SessionStore | None = None,
+        workspace_diff: WorkspaceDiff | None = None,
     ) -> None:
         self._presenter = presenter
         self._session_store = session_store
+        self._workspace_diff = workspace_diff
         self._mode = mode
         # Maj+Tab ne mène au mode Auto que si la session a été lancée dans ce mode.
         self._auto_in_cycle = mode is ExecutionMode.AUTO
@@ -172,6 +180,12 @@ class ChatSession:
         # demandée juste après `handle` (autre thread) et d'en garder une venue hors traitement.
         self._state_lock = Lock()
         self._handling = False
+        self._diff_error: str | None = None
+        if workspace_diff is not None:
+            try:
+                workspace_diff.snapshot()
+            except WorkspaceDiffError as error:
+                self._diff_error = str(error)
 
     def start(self) -> None:
         """Affiche l'en-tête de la conversation."""
@@ -293,6 +307,8 @@ class ChatSession:
             self._resume(argument)
         elif command.name == "/mode":
             self._change_mode(argument)
+        elif command.name == "/diff":
+            self._show_diff(argument)
         elif command.name == "/context":
             if self._context_limit is None or self._last_context_tokens is None:
                 presenter.show_notice("contexte> aucune mesure pour l'instant")
@@ -301,6 +317,35 @@ class ChatSession:
                     self._last_context_tokens, self._context_limit
                 )
         return True
+
+    def _show_diff(self, argument: str) -> None:
+        presenter = self._presenter
+        if argument not in ("", "--stat"):
+            presenter.show_error(f"Argument inconnu : {argument}. {_DIFF_USAGE}")
+            return
+        if self._workspace_diff is None:
+            presenter.show_notice(_DIFF_UNAVAILABLE)
+            return
+        if self._diff_error is not None:
+            presenter.show_error(self._diff_error)
+            return
+        stat = argument == "--stat"
+        try:
+            diff = self._workspace_diff.diff(stat=stat)
+        except WorkspaceDiffError as error:
+            presenter.show_error(str(error))
+            return
+        if not diff:
+            presenter.show_notice(
+                "diff> aucune modification depuis le début de la session"
+            )
+            return
+        shown, hidden = limit_diff_lines(diff)
+        presenter.show_diff(shown, stat=stat)
+        if hidden:
+            presenter.show_notice(
+                f"diff> {hidden} lignes de plus non affichées : lancez git diff pour tout voir"
+            )
 
     def _new_session(self) -> None:
         now = datetime.now()
@@ -440,6 +485,7 @@ def run_chat(
     mode: ExecutionMode = ExecutionMode.INTERACTIVE,
     shell_denylist: Sequence[str] = (),
     session_store: SessionStore | None = None,
+    workspace_diff: WorkspaceDiff | None = None,
 ) -> None:
     """Boucle de conversation console : une saisie lue sur le presenter, un tour par message.
 
@@ -457,6 +503,7 @@ def run_chat(
         mode=mode,
         shell_denylist=shell_denylist,
         session_store=session_store,
+        workspace_diff=workspace_diff,
     )
     presenter.bind_mode_control(session)
     session.start()

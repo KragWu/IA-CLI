@@ -144,6 +144,10 @@ class ChatPresenter(Protocol):
 
     def show_help(self, commands: Sequence[SlashCommand]) -> None: ...
 
+    def show_diff(self, diff: str, stat: bool = False) -> None:
+        """Affiche les modifications de la session : diff unifié, ou résumé si `stat` (ADR 0028)."""
+        ...
+
     def show_cancelled(self) -> None:
         """Annonce que l'utilisateur a interrompu (Ctrl+C) la génération en cours."""
         ...
@@ -221,6 +225,19 @@ class HistoryStore(Protocol):
     def load(self) -> list[str]: ...
 
     def append(self, text: str) -> None: ...
+
+
+class WorkspaceDiff(Protocol):
+    """Modifications du projet depuis un point de départ (ADR 0028)."""
+
+    def snapshot(self) -> None:
+        """Mémorise l'état actuel comme départ ; `WorkspaceDiffError` si c'est impossible."""
+        ...
+
+    def diff(self, stat: bool = False) -> str:
+        """Diff unifié (ou résumé) depuis le départ, vide s'il n'y a rien ;
+        `WorkspaceDiffError` si Git ne peut pas le produire."""
+        ...
 
 
 class SessionStore(Protocol):

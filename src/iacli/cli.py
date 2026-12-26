@@ -3,6 +3,7 @@
 import argparse
 import os
 import sys
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -23,6 +24,7 @@ from iacli.services.ports import (
     OllamaGateway,
     SessionStore,
     ToolsFactory,
+    WorkspaceDiff,
 )
 
 # Démarrage rapide : LangChain, LangGraph, `rich`, `prompt_toolkit` et Textual coûtent
@@ -180,6 +182,9 @@ def handle_chat(args: argparse.Namespace) -> int | None:
             f"{removed} session(s) de plus de {retention_days} jours supprimée(s)."
         )
     session_store = sessions if configuration.chat.save_sessions else None
+    from iacli.infrastructure.git_diff import GitWorkspaceDiff
+
+    workspace_diff = GitWorkspaceDiff(workspace)
     if use_tui:
         run_tui(
             create_tui_app(
@@ -191,6 +196,7 @@ def handle_chat(args: argparse.Namespace) -> int | None:
                 context_limit=num_ctx,
                 history_path=history_path,
                 session_store=session_store,
+                workspace_diff=workspace_diff,
                 mode=mode,
                 shell_denylist=configuration.auto.shell_denylist,
             )
@@ -207,6 +213,7 @@ def handle_chat(args: argparse.Namespace) -> int | None:
         mode=mode,
         shell_denylist=configuration.auto.shell_denylist,
         session_store=session_store,
+        workspace_diff=workspace_diff,
     )
     return None
 
@@ -399,6 +406,7 @@ def create_tui_app(
     mode: ExecutionMode = ExecutionMode.INTERACTIVE,
     shell_denylist: tuple[str, ...] = (),
     session_store: SessionStore | None = None,
+    workspace_diff: WorkspaceDiff | None = None,
 ) -> "ChatApp":
     """Application Textual (option `--tui`), câblée avec la session de chat."""
     from iacli.adapters.terminal_render import render_diff, render_markdown
@@ -417,6 +425,7 @@ def create_tui_app(
             mode=mode,
             shell_denylist=shell_denylist,
             session_store=session_store,
+            workspace_diff=workspace_diff,
         )
 
     return ChatApp(
@@ -432,6 +441,20 @@ def run_tui(app: "ChatApp") -> None:
     # Souris captée : la molette fait défiler le journal. Pour sélectionner du texte, le
     # terminal demande de maintenir Maj pendant la sélection.
     app.run(inline=True, mouse=True)
+
+
+def _diff_pager() -> Callable[[str], None] | None:
+    """Pager pour les longs diffs ; None sous Windows, dont `more` ne lit pas les couleurs
+    ANSI (le diff défile alors dans le terminal)."""
+    if os.name == "nt":
+        return None
+    import pydoc
+
+    def page(text: str) -> None:
+        os.environ.setdefault("LESS", "-R")  # less laisse passer les séquences ANSI
+        pydoc.pager(text)
+
+    return page
 
 
 def create_chat_presenter(history_path: Path | None) -> CliChatPresenter:
@@ -475,6 +498,7 @@ def create_chat_presenter(history_path: Path | None) -> CliChatPresenter:
         render_diff=render_diff if ansi_output else None,
         colors=ansi_output,
         choose_session_fn=chooser,
+        pager=_diff_pager() if ansi_output and sys.stdin.isatty() else None,
     )
     return presenter
 
