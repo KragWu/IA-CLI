@@ -50,6 +50,7 @@ from iacli.domain.terminal_style import (
     tint,
 )
 from iacli.domain.text import neutralize_control_characters as safe
+from iacli.domain.workspace_diff import limit_diff_lines
 from iacli.services.ports import ChatTurns, HistoryStore
 
 RESPONSE_PREFIX = "iacli> "
@@ -247,6 +248,14 @@ class TextualPresenter:
         return self._confirm(
             "Appliquer cette modification ? [o/N]",
             refused=f"modification de {safe(path)} refusée.",
+        )
+
+    def confirm_rewind(self, summary: Sequence[str], diff: str) -> bool:
+        for line in summary:
+            self._emit(safe(line))
+        self.show_diff(limit_diff_lines(diff)[0])
+        return self._confirm(
+            "Restaurer ces fichiers ? [o/N]", refused="restauration refusée."
         )
 
     def confirm_shell_command(self, command: str, workspace: Path) -> bool:

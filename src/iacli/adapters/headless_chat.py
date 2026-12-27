@@ -282,6 +282,9 @@ class HeadlessPresenter:
         )
         return False
 
+    def confirm_rewind(self, summary: Sequence[str], diff: str) -> bool:
+        return False  # personne pour confirmer
+
     def confirm_shell_command(self, command: str, workspace: Path) -> bool:
         if self._allow_shell:
             self._error(

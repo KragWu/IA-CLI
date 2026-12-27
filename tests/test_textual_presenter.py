@@ -1,6 +1,8 @@
 import contextlib
 from pathlib import Path
 
+import pytest
+
 from iacli.adapters.textual_chat import TextualPresenter
 from iacli.domain.commands import COMMANDS
 
@@ -321,3 +323,14 @@ def test_an_accepted_action_adds_no_refusal_line():
     presenter.confirm_file_write("a.txt", "+x")
 
     assert not any("refusée" in line for line in lines)
+
+
+@pytest.mark.parametrize("answer", [True, False])
+def test_a_rewind_shows_the_files_and_the_diff_then_asks(answer):
+    presenter, lines, questions = _asking(answer)
+
+    assert presenter.confirm_rewind([f"rétabli : a.txt{ESC}"], "+avant") is answer
+
+    text = "\n".join(lines)
+    assert "a.txt" in text and "+avant" in text and ESC not in text
+    assert "[o/N]" in questions[0]

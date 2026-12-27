@@ -28,7 +28,12 @@ from iacli.domain.model_profiles import (
     system_prompt_addendum,
     writes_python_tool_calls,
 )
-from iacli.domain.rewind import parse_rewind
+from iacli.domain.rewind import (
+    CheckpointError,
+    RestorePlan,
+    RewindMode,
+    parse_rewind,
+)
 from iacli.domain.session import SessionError
 from iacli.domain.shell_denylist import denied_command
 from iacli.domain.status import format_tokens
@@ -39,8 +44,10 @@ from iacli.services.ports import (
     ConsolePresenter,
     SessionStore,
     ToolsFactory,
+    WorkspaceCheckpoints,
     WorkspaceDiff,
 )
+from iacli.services.rewind import CheckpointJournal
 from iacli.services.session import SavedSession
 from iacli.services.tool_call_parser import is_tool_call_feedback
 
@@ -93,6 +100,8 @@ class ChatSession:
     (None : rien n'est écrit) enregistre l'historique après chaque tour (ADR 0027).
     `workspace_diff` (None : `/diff` indisponible) prend à la création de la session
     l'instantané de départ que `/diff` compare à l'état du projet (ADR 0028).
+    `workspace_checkpoints` (None : `/rewind` ne touche que les messages) permet de
+    restaurer les fichiers (ADR 0029) ; l'appelant le ferme en fin de session.
     """
 
     def __init__(
@@ -109,8 +118,14 @@ class ChatSession:
         shell_denylist: Sequence[str] = (),
         session_store: SessionStore | None = None,
         workspace_diff: WorkspaceDiff | None = None,
+        workspace_checkpoints: WorkspaceCheckpoints | None = None,
     ) -> None:
         self._presenter = presenter
+        self._journal = (
+            CheckpointJournal(workspace_checkpoints)
+            if workspace_checkpoints is not None
+            else None
+        )
         self._session_store = session_store
         self._workspace_diff = workspace_diff
         self._mode = mode
@@ -210,10 +225,31 @@ class ChatSession:
     def _confirm_file_write(self, path: str, diff: str) -> bool:
         if self._mode is ExecutionMode.AUTO:
             self._presenter.show_auto_approved_write(path, diff)
-            return True
-        return self._presenter.confirm_file_write(path, diff)
+            accepted = True
+        else:
+            accepted = self._presenter.confirm_file_write(path, diff)
+        if accepted:
+            self._checkpoint()
+        return accepted
 
     def _confirm_shell_command(self, command: str, workspace: Path) -> bool:
+        accepted = self._approve_shell_command(command, workspace)
+        if accepted:
+            self._checkpoint()
+        return accepted
+
+    def _checkpoint(self) -> None:
+        if self._journal is None:
+            return
+        try:
+            self._journal.before_write()
+        except CheckpointError as error:
+            self._presenter.show_error(
+                f"point de restauration impossible, /rewind ne rétablira pas les "
+                f"fichiers de ce tour : {error}"
+            )
+
+    def _approve_shell_command(self, command: str, workspace: Path) -> bool:
         if self._mode is ExecutionMode.AUTO:
             rule = denied_command(command, self._shell_denylist)
             if rule is None:
@@ -303,6 +339,7 @@ class ChatSession:
             self._save()
             self._messages = list(self._initial_messages)
             self._new_session()  # l'ancienne session reste telle quelle
+            self._reset_journal()
             self._last_context_tokens = None
             presenter.clear_context_usage()
             presenter.show_notice("Historique effacé")
@@ -339,25 +376,85 @@ class ChatSession:
             presenter.show_error(str(error))
             return
         starts = self._turn_starts()
+        if request.turn is None:
+            self._list_turns(starts)
+            return
+        messages = request.mode is not RewindMode.FILES
+        files = request.mode is not RewindMode.CHAT
+        if files and not self._restore_files(request.turn):
+            return
+        if not messages:
+            return
+        if request.turn >= len(starts):
+            presenter.show_notice(
+                f"rewind> aucun message à retirer : la conversation compte "
+                f"{len(starts)} tour(s)"
+            )
+            return
+        self._truncate_history(starts[request.turn])
+        presenter.show_notice(
+            f"rewind> {len(starts) - request.turn} tour(s) retiré(s), "
+            f"{request.turn} conservé(s)"
+        )
+
+    def _list_turns(self, starts: list[int]) -> None:
         if not starts:
-            presenter.show_notice("rewind> aucun tour dans l'historique")
-        elif request.turn is None:
-            presenter.show_notice("Tours de la conversation (/rewind N) :")
-            for number, start in enumerate(starts, 1):
-                text = " ".join(str(self._messages[start].content).split())
-                if len(text) > _TURN_TEXT_LENGTH:
-                    text = text[: _TURN_TEXT_LENGTH - 1] + "…"
-                presenter.show_notice(f"  {number}  {text}")
-        elif request.turn >= len(starts):
+            self._presenter.show_notice("rewind> aucun tour dans l'historique")
+            return
+        self._presenter.show_notice("Tours de la conversation (/rewind N) :")
+        for number, start in enumerate(starts, 1):
+            text = " ".join(str(self._messages[start].content).split())
+            if len(text) > _TURN_TEXT_LENGTH:
+                text = text[: _TURN_TEXT_LENGTH - 1] + "…"
+            self._presenter.show_notice(f"  {number}  {text}")
+
+    def _restore_files(self, turn: int) -> bool:
+        """Ramène les fichiers à la fin du tour `turn` ; False si `/rewind` doit s'arrêter
+        sans rien changer (impossible ou refusé)."""
+        presenter = self._presenter
+        journal = self._journal
+        if journal is None:
             presenter.show_notice(
-                f"rewind> rien à retirer : la conversation compte {len(starts)} tour(s)"
+                "rewind> restauration des fichiers indisponible dans ce mode"
             )
-        else:
-            self._truncate_history(starts[request.turn])
-            presenter.show_notice(
-                f"rewind> {len(starts) - request.turn} tour(s) retiré(s), "
-                f"{request.turn} conservé(s)"
+            return False
+        if not journal.can_restore(turn):
+            presenter.show_error(
+                f"Pas de point de restauration des fichiers pour le tour {turn} "
+                "(session reprise ou capture en échec) : utilisez /rewind --mode chat."
             )
+            return False
+        try:
+            plan, diff = journal.plan(turn)
+            if not plan.targets:
+                self._show_conflicts(plan)
+                presenter.show_notice("rewind> aucun fichier à restaurer")
+                return True
+            if not presenter.confirm_rewind(_restore_summary(plan), diff):
+                presenter.show_notice("rewind> annulé, rien n'a été modifié")
+                return False
+            if journal.plan(turn)[0] != plan:
+                presenter.show_error(
+                    "Des fichiers ont changé pendant la confirmation : relancez /rewind."
+                )
+                return False
+        except CheckpointError as error:
+            presenter.show_error(str(error))
+            return False
+        failed = journal.restore(turn, plan)
+        if failed:
+            presenter.show_error(f"Fichiers non restaurés : {', '.join(failed)}")
+            return False
+        presenter.show_notice(f"rewind> {len(plan.targets)} fichier(s) restauré(s)")
+        return True
+
+    def _show_conflicts(self, plan: RestorePlan) -> None:
+        for line in _conflict_lines(plan):
+            self._presenter.show_notice(line)
+
+    def _reset_journal(self, floor: int = 0) -> None:
+        if self._journal is not None:
+            self._journal.reset(floor)
 
     def _truncate_history(self, end: int) -> None:
         self._messages = self._messages[:end]
@@ -463,6 +560,7 @@ class ChatSession:
         self._session_id = saved.session_id
         self._created_at = saved.created_at
         self._unsaved = False
+        self._reset_journal(floor=len(self._turn_starts()))
         self._last_context_tokens = None
         presenter.clear_context_usage()
         for message in saved.messages:
@@ -491,6 +589,8 @@ class ChatSession:
         presenter = self._presenter
         presenter.start_progress()
         turn_start = len(self._messages)
+        if self._journal is not None:
+            self._journal.begin_turn(len(self._turn_starts()) + 1)
         outcome = _run_turn(
             self._graph,
             self._messages,
@@ -507,6 +607,11 @@ class ChatSession:
         )
         self._unsaved = True
         self._save()
+        if self._journal is not None:
+            try:
+                self._journal.end_turn()
+            except CheckpointError as error:
+                presenter.show_error(f"point de restauration impossible : {error}")
         # Un tour annulé ne rapporte aucune mesure : elle vient d'un appel interrompu. Son
         # historique garde les outils déjà exécutés (le modèle doit savoir qu'un fichier a été
         # écrit) mais pas l'appel interrompu. Un tour en erreur garde la
@@ -548,6 +653,7 @@ def run_chat(
     shell_denylist: Sequence[str] = (),
     session_store: SessionStore | None = None,
     workspace_diff: WorkspaceDiff | None = None,
+    workspace_checkpoints: WorkspaceCheckpoints | None = None,
 ) -> None:
     """Boucle de conversation console : une saisie lue sur le presenter, un tour par message.
 
@@ -566,6 +672,7 @@ def run_chat(
         shell_denylist=shell_denylist,
         session_store=session_store,
         workspace_diff=workspace_diff,
+        workspace_checkpoints=workspace_checkpoints,
     )
     presenter.bind_mode_control(session)
     session.start()
@@ -576,6 +683,23 @@ def run_chat(
             return
         if not session.handle(user_input):
             return
+
+
+def _conflict_lines(plan: RestorePlan) -> list[str]:
+    return [
+        f"rewind> conflit, fichier modifié par ailleurs et laissé tel quel : {path}"
+        for path in plan.conflicts
+    ]
+
+
+def _restore_summary(plan: RestorePlan) -> list[str]:
+    return [
+        *(
+            f"{'supprimé' if state is None else 'rétabli'} : {path}"
+            for path, state in sorted(plan.targets.items())
+        ),
+        *_conflict_lines(plan),
+    ]
 
 
 def _is_complete_answer(state: AgentState) -> bool:

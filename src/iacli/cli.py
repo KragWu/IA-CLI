@@ -24,6 +24,7 @@ from iacli.services.ports import (
     OllamaGateway,
     SessionStore,
     ToolsFactory,
+    WorkspaceCheckpoints,
     WorkspaceDiff,
 )
 
@@ -185,37 +186,48 @@ def handle_chat(args: argparse.Namespace) -> int | None:
     from iacli.infrastructure.git_diff import GitWorkspaceDiff
 
     workspace_diff = GitWorkspaceDiff(workspace)
-    if use_tui:
-        run_tui(
-            create_tui_app(
-                model,
-                workspace,
-                instructions,
-                model_name,
-                tools_factory=tools_factory,
-                context_limit=num_ctx,
-                history_path=history_path,
-                session_store=session_store,
-                workspace_diff=workspace_diff,
-                mode=mode,
-                shell_denylist=configuration.auto.shell_denylist,
+    from iacli.infrastructure.git_checkpoints import GitCheckpoints
+
+    checkpoints_root = configuration.directory / "checkpoints"
+    # Restes d'une session arrêtée brutalement : des copies de fichiers du projet.
+    GitCheckpoints.purge_orphans(checkpoints_root)
+    checkpoints = GitCheckpoints(workspace, checkpoints_root)
+    try:
+        if use_tui:
+            run_tui(
+                create_tui_app(
+                    model,
+                    workspace,
+                    instructions,
+                    model_name,
+                    tools_factory=tools_factory,
+                    context_limit=num_ctx,
+                    history_path=history_path,
+                    session_store=session_store,
+                    workspace_diff=workspace_diff,
+                    workspace_checkpoints=checkpoints,
+                    mode=mode,
+                    shell_denylist=configuration.auto.shell_denylist,
+                )
             )
+            return None
+        run_chat(
+            model,
+            workspace,
+            instructions,
+            model_name,
+            presenter=create_chat_presenter(history_path),
+            tools_factory=tools_factory,
+            context_limit=num_ctx,
+            mode=mode,
+            shell_denylist=configuration.auto.shell_denylist,
+            session_store=session_store,
+            workspace_diff=workspace_diff,
+            workspace_checkpoints=checkpoints,
         )
         return None
-    run_chat(
-        model,
-        workspace,
-        instructions,
-        model_name,
-        presenter=create_chat_presenter(history_path),
-        tools_factory=tools_factory,
-        context_limit=num_ctx,
-        mode=mode,
-        shell_denylist=configuration.auto.shell_denylist,
-        session_store=session_store,
-        workspace_diff=workspace_diff,
-    )
-    return None
+    finally:
+        checkpoints.close()
 
 
 def handle_bench(args: argparse.Namespace) -> int:
@@ -407,6 +419,7 @@ def create_tui_app(
     shell_denylist: tuple[str, ...] = (),
     session_store: SessionStore | None = None,
     workspace_diff: WorkspaceDiff | None = None,
+    workspace_checkpoints: WorkspaceCheckpoints | None = None,
 ) -> "ChatApp":
     """Application Textual (option `--tui`), câblée avec la session de chat."""
     from iacli.adapters.terminal_render import render_diff, render_markdown
@@ -426,6 +439,7 @@ def create_tui_app(
             shell_denylist=shell_denylist,
             session_store=session_store,
             workspace_diff=workspace_diff,
+            workspace_checkpoints=workspace_checkpoints,
         )
 
     return ChatApp(

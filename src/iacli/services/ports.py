@@ -14,6 +14,7 @@ from iacli.domain.config import ConfigurationState, OllamaSettings
 from iacli.domain.events import DownloadProgress, InitializationEvent
 from iacli.domain.execution_mode import ExecutionMode
 from iacli.domain.models import ModelInfo
+from iacli.domain.rewind import FileChange
 from iacli.domain.session import SessionSummary
 from iacli.services.session import SavedSession
 
@@ -148,6 +149,10 @@ class ChatPresenter(Protocol):
         """Affiche les modifications de la session : diff unifié, ou résumé si `stat` (ADR 0028)."""
         ...
 
+    def confirm_rewind(self, summary: Sequence[str], diff: str) -> bool:
+        """Montre la restauration proposée par `/rewind` et demande confirmation."""
+        ...
+
     def show_cancelled(self) -> None:
         """Annonce que l'utilisateur a interrompu (Ctrl+C) la génération en cours."""
         ...
@@ -237,6 +242,33 @@ class WorkspaceDiff(Protocol):
     def diff(self, stat: bool = False) -> str:
         """Diff unifié (ou résumé) depuis le départ, vide s'il n'y a rien ;
         `WorkspaceDiffError` si Git ne peut pas le produire."""
+        ...
+
+
+class WorkspaceCheckpoints(Protocol):
+    """Captures du projet pour `/rewind` (ADR 0029). Toute méthode qui lit ou écrit une
+    capture lève `CheckpointError` si c'est impossible, sauf `restore`."""
+
+    def capture(self) -> str:
+        """Identifiant d'une capture de l'état actuel du projet."""
+        ...
+
+    def changes(self, before: str, after: str) -> list[FileChange]: ...
+
+    def states(self, tree: str, paths: Sequence[str]) -> dict[str, str | None]:
+        """Contenu de chaque chemin dans la capture, None s'il n'y existe pas."""
+        ...
+
+    def diff(self, tree: str, targets: Mapping[str, str | None]) -> str:
+        """Diff qu'appliquer `targets` à la capture produirait."""
+        ...
+
+    def restore(self, targets: Mapping[str, str | None]) -> list[str]:
+        """Écrit ou supprime les fichiers ; renvoie ceux qui ont échoué."""
+        ...
+
+    def close(self) -> None:
+        """Supprime toutes les captures."""
         ...
 
 
