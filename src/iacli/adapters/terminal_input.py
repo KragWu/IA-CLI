@@ -228,10 +228,10 @@ def create_prompt_input(
     return read
 
 
-def create_session_chooser() -> Callable[[Sequence[SessionSummary]], str | None]:
-    """Liste de `/resume` : ↑ et ↓ déplacent, Entrée choisit, Échap ou Ctrl+C annulent (None)."""
+def create_option_chooser() -> Callable[[str, Sequence[tuple[str, str]]], str | None]:
+    """Liste à choix : ↑ et ↓ déplacent, Entrée choisit, Échap ou Ctrl+C annulent (None)."""
 
-    def choose(summaries: Sequence[SessionSummary]) -> str | None:
+    def choose(title: str, options: Sequence[tuple[str, str]]) -> str | None:
         bindings = KeyBindings()
 
         @bindings.add("escape", eager=True)
@@ -240,15 +240,28 @@ def create_session_chooser() -> Callable[[Sequence[SessionSummary]], str | None]
 
         try:
             return choice(
-                "Reprendre quelle session ? (↑ ↓ Entrée, Échap annule)",
-                options=[
-                    (summary.session_id, safe(format_session_line(summary)))
-                    for summary in summaries
-                ],
+                f"{title} (↑ ↓ Entrée, Échap annule)",
+                options=[(value, safe(label)) for value, label in options],
                 key_bindings=bindings,
                 style=STYLE,
             )
         except (KeyboardInterrupt, EOFError):
             return None
+
+    return choose
+
+
+def create_session_chooser() -> Callable[[Sequence[SessionSummary]], str | None]:
+    """Liste de `/resume`."""
+    choose_option = create_option_chooser()
+
+    def choose(summaries: Sequence[SessionSummary]) -> str | None:
+        return choose_option(
+            "Reprendre quelle session ?",
+            [
+                (summary.session_id, format_session_line(summary))
+                for summary in summaries
+            ],
+        )
 
     return choose

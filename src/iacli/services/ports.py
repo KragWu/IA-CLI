@@ -149,6 +149,13 @@ class ChatPresenter(Protocol):
         """Affiche les modifications de la session : diff unifié, ou résumé si `stat` (ADR 0028)."""
         ...
 
+    def choose_option(
+        self, title: str, options: Sequence[tuple[str, str]]
+    ) -> str | None:
+        """Fait choisir une option (valeur, libellé) et renvoie sa valeur, ou None si
+        l'utilisateur annule. Sans choix possible, affiche les libellés et renvoie None."""
+        ...
+
     def confirm_rewind(self, summary: Sequence[str], diff: str) -> bool:
         """Montre la restauration proposée par `/rewind` et demande confirmation."""
         ...
