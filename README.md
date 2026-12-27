@@ -104,12 +104,19 @@ supprimées), pratique pour repérer les fichiers à regarder avant un gros diff
   défile dans le terminal. Au-delà de 2 000 lignes, la fin est coupée et `git diff` permet de tout voir.
 - `/diff` n'existe pas en mode non interactif (`-p`).
 
+### Revenir en arrière (`/rewind`)
+
+`/rewind` liste les tours de la conversation, numérotés d'après vos demandes. `/rewind N` garde les tours 1 à N et retire
+les suivants de l'historique envoyé au modèle (`/rewind 0` retire tout) : utile pour écarter un échange raté sans tout
+effacer avec `/clear`. Les fichiers ne sont pas modifiés. La session enregistrée, si l'enregistrement est activé, est
+raccourcie de la même façon (supprimée avec `/rewind 0`).
+
 ### Quitter
 
 - `/exit` ou `/quit` (insensible à la casse) ferme la conversation.
 - `/help` liste les commandes ; `/clear` efface l'historique (les instructions sont conservées) ; `/context` rappelle
   l'occupation du contexte au dernier tour mesuré ; `/mode` affiche ou change le [mode d'exécution](#modes-dexécution) (après un tour réussi sans mesure d'Ollama, la barre d'état et `/context`
-  l'oublient plutôt que d'afficher un chiffre périmé ; un tour annulé par `Ctrl+C` ne rapporte aucune mesure). Seules `/mode`, `/resume` et `/diff` acceptent un argument : une autre commande connue suivie de texte (`/clear et une question`, même sur une autre
+  l'oublient plutôt que d'afficher un chiffre périmé ; un tour annulé par `Ctrl+C` ne rapporte aucune mesure). Seules `/mode`, `/resume`, `/diff` et `/rewind` acceptent un argument : une autre commande connue suivie de texte (`/clear et une question`, même sur une autre
   ligne) est refusée avec une erreur, et rien n'est exécuté ni envoyé, pour ne jamais perdre une saisie en silence. Un mot
   de la forme `/nom` inconnu, **seul**, est aussi une erreur ; suivi de texte (`/tmp contient quoi ?`) ou sous forme de
   chemin (`/etc/hosts`), c'est un message normal. La coloration de la saisie suit la même règle (rouge = refusé).

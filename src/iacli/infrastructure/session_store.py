@@ -78,6 +78,9 @@ class FileSessionStore:
         finally:
             Path(temporary).unlink(missing_ok=True)
 
+    def delete(self, session_id: str) -> None:
+        self._path(session_id).unlink(missing_ok=True)
+
     def purge(self, retention_days: int) -> int:
         """Supprime les sessions non modifiées depuis `retention_days` jours (0 : aucune) et
         renvoie leur nombre. La date du fichier suffit : une session abîmée ou un fichier

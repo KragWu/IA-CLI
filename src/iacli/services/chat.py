@@ -28,6 +28,7 @@ from iacli.domain.model_profiles import (
     system_prompt_addendum,
     writes_python_tool_calls,
 )
+from iacli.domain.rewind import parse_rewind
 from iacli.domain.session import SessionError
 from iacli.domain.shell_denylist import denied_command
 from iacli.domain.status import format_tokens
@@ -52,6 +53,8 @@ _CONTEXT_OVERFLOW = "longer than the context length"
 _REMOVED_OUTPUT = "[sortie retirée de l'historique : trop grande pour le contexte]"
 # Sessions proposées par `/resume` sans argument.
 _LISTED_SESSIONS = 20
+# Longueur de la demande montrée pour chaque tour par `/rewind`.
+_TURN_TEXT_LENGTH = 60
 _DIFF_UNAVAILABLE = "diff> /diff est indisponible dans ce mode."
 _DIFF_USAGE = "Usage : /diff, ou /diff --stat pour un résumé."
 _SESSIONS_DISABLED = (
@@ -305,6 +308,8 @@ class ChatSession:
             presenter.show_notice("Historique effacé")
         elif command.name == "/resume":
             self._resume(argument)
+        elif command.name == "/rewind":
+            self._rewind(argument)
         elif command.name == "/mode":
             self._change_mode(argument)
         elif command.name == "/diff":
@@ -317,6 +322,63 @@ class ChatSession:
                     self._last_context_tokens, self._context_limit
                 )
         return True
+
+    def _turn_starts(self) -> list[int]:
+        """Index, dans l'historique, de la demande qui ouvre chaque tour."""
+        return [
+            index
+            for index, message in enumerate(self._messages)
+            if isinstance(message, HumanMessage) and not is_tool_call_feedback(message)
+        ]
+
+    def _rewind(self, argument: str) -> None:
+        presenter = self._presenter
+        try:
+            request = parse_rewind(argument)
+        except ValueError as error:
+            presenter.show_error(str(error))
+            return
+        starts = self._turn_starts()
+        if not starts:
+            presenter.show_notice("rewind> aucun tour dans l'historique")
+        elif request.turn is None:
+            presenter.show_notice("Tours de la conversation (/rewind N) :")
+            for number, start in enumerate(starts, 1):
+                text = " ".join(str(self._messages[start].content).split())
+                if len(text) > _TURN_TEXT_LENGTH:
+                    text = text[: _TURN_TEXT_LENGTH - 1] + "…"
+                presenter.show_notice(f"  {number}  {text}")
+        elif request.turn >= len(starts):
+            presenter.show_notice(
+                f"rewind> rien à retirer : la conversation compte {len(starts)} tour(s)"
+            )
+        else:
+            self._truncate_history(starts[request.turn])
+            presenter.show_notice(
+                f"rewind> {len(starts) - request.turn} tour(s) retiré(s), "
+                f"{request.turn} conservé(s)"
+            )
+
+    def _truncate_history(self, end: int) -> None:
+        self._messages = self._messages[:end]
+        self._last_context_tokens = None
+        self._presenter.clear_context_usage()
+        if len(self._messages) > len(self._initial_messages):
+            self._unsaved = True
+            self._save()
+        else:
+            self._forget_saved_session()
+
+    def _forget_saved_session(self) -> None:
+        """Un historique vide ne s'enregistre pas : sans suppression, `/resume` ferait
+        revenir les tours retirés."""
+        self._unsaved = False
+        if self._session_store is None:
+            return
+        try:
+            self._session_store.delete(self._session_id)
+        except (OSError, SessionError) as error:
+            self._presenter.show_error(f"session non supprimée : {error}")
 
     def _show_diff(self, argument: str) -> None:
         presenter = self._presenter

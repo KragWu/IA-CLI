@@ -251,6 +251,10 @@ class SessionStore(Protocol):
         """`SessionError` si l'identifiant est invalide, inconnu ou le fichier illisible."""
         ...
 
+    def delete(self, session_id: str) -> None:
+        """Supprime la session si elle existe ; `OSError` si c'est impossible."""
+        ...
+
     def summaries(self) -> list[SessionSummary]:
         """Sessions lisibles, de la plus récente à la plus ancienne."""
         ...
