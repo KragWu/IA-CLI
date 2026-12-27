@@ -48,6 +48,10 @@ class CheckpointJournal:
         self._failed = True
         self._floor = max(self._floor, self._turn)
 
+    def has_changes(self, turn: int) -> bool:
+        """Des fichiers ont été modifiés après le tour `turn`."""
+        return any(number > turn for number, _ in self._changes)
+
     def can_restore(self, turn: int) -> bool:
         return turn >= self._floor
 

@@ -101,9 +101,13 @@ class TextualPresenter:
         screen: "ChatScreen | None" = None,
         colors: bool = False,
         choose: Callable[[Sequence[SessionSummary]], str | None] | None = None,
+        choose_option: (
+            Callable[[str, Sequence[tuple[str, str]]], str | None] | None
+        ) = None,
     ) -> None:
         self._emit = emit
         self._choose = choose
+        self._choose_option = choose_option
         self._colors = colors
         self._screen = screen
         self._render_markdown = render_markdown
@@ -154,6 +158,16 @@ class TextualPresenter:
             return self._choose(summaries)
         for line in session_list_lines(summaries):
             self.show_notice(line)
+        return None
+
+    def choose_option(
+        self, title: str, options: Sequence[tuple[str, str]]
+    ) -> str | None:
+        if self._choose_option is not None:
+            return self._choose_option(title, options)
+        self.show_notice(title)
+        for _, label in options:
+            self.show_notice(f"  {label}")
         return None
 
     def show_user_message(self, text: str) -> None:
@@ -412,9 +426,10 @@ class ChatApp(App[None]):
         self._cancel_requested = False
         self._turn_id = 0
         self._pending_answer: Callable[[bool], None] | None = None
-        # Liste de `/resume` en cours : sessions, ligne choisie, et suite à donner au choix.
+        # Liste en cours (`/resume`, `/rewind`) : titre, options (valeur, libellé), ligne
+        # choisie, et suite à donner au choix.
         self._choice: (
-            tuple[list[SessionSummary], int, Callable[[str | None], None]] | None
+            tuple[str, list[tuple[str, str]], int, Callable[[str | None], None]] | None
         ) = None
         self._model_name = ""
         self._context_usage: tuple[int, int] | None = None
@@ -434,6 +449,7 @@ class ChatApp(App[None]):
             screen=self,
             colors=True,
             choose=self._choose_session,
+            choose_option=self._choose_option,
         )
         self._session = create_session(self._presenter)
 
@@ -694,58 +710,72 @@ class ChatApp(App[None]):
             finish(accepted)
 
     def _choose_session(self, summaries: Sequence[SessionSummary]) -> str | None:
+        return self._choose_option(
+            "Reprendre quelle session ?",
+            [
+                (summary.session_id, format_session_line(summary))
+                for summary in summaries
+            ],
+        )
+
+    def _choose_option(
+        self, title: str, options: Sequence[tuple[str, str]]
+    ) -> str | None:
         """Affiche la liste et attend le choix ; appelé depuis le thread de travail."""
         answered = threading.Event()
         answer: list[str | None] = []
 
-        def finish(session_id: str | None) -> None:
-            answer.append(session_id)
+        def finish(value: str | None) -> None:
+            answer.append(value)
             answered.set()
 
-        if not self._call_ui(self._open_choice, list(summaries), finish):
+        if not self._call_ui(self._open_choice, title, list(options), finish):
             return None
         answered.wait()
         return answer[0]
 
     def _open_choice(
-        self, summaries: list[SessionSummary], finish: Callable[[str | None], None]
+        self,
+        title: str,
+        options: list[tuple[str, str]],
+        finish: Callable[[str | None], None],
     ) -> None:
         if self._cancel_requested:
             finish(None)
             return
-        self._choice = (summaries, 0, finish)
+        self._choice = (title, options, 0, finish)
         self._draw_choice()
 
     def _draw_choice(self) -> None:
         if self._choice is None:
             return
-        summaries, selected, _ = self._choice
-        lines = ["Reprendre quelle session ? (↑ ↓ Entrée, Échap annule)"]
+        title, options, selected, _ = self._choice
+        lines = [f"{title} (↑ ↓ Entrée, Échap annule)"]
         lines += [
-            f"{'>' if index == selected else ' '} {safe(format_session_line(summary))}"
-            for index, summary in enumerate(summaries)
+            f"{'>' if index == selected else ' '} {safe(label)}"
+            for index, (_, label) in enumerate(options)
         ]
         label = self.query_one("#question", Label)
         label.update(Text("\n".join(lines)))
         label.display = True
 
-    def _end_choice(self, session_id: str | None) -> None:
+    def _end_choice(self, value: str | None) -> None:
         choice, self._choice = self._choice, None
         self.query_one("#question", Label).display = False
         if choice is not None:
-            choice[2](session_id)
+            choice[3](value)
 
     def _on_choice_key(self, key: str) -> None:
         assert self._choice is not None
-        summaries, selected, finish = self._choice
+        title, options, selected, finish = self._choice
         if key == "enter":
-            self._end_choice(summaries[selected].session_id)
+            self._end_choice(options[selected][0])
         elif key == "escape":
             self._end_choice(None)
         elif key in {"up", "down"}:
             step = -1 if key == "up" else 1
-            selected = min(max(selected + step, 0), len(summaries) - 1)
-            self._choice = (summaries, selected, finish)
+            selected = min(max(selected + step, 0), len(options) - 1)
+            self._choice = (title, options, selected, finish)
             self._draw_choice()
 
     def on_key(self, event: events.Key) -> None:
@@ -780,7 +810,7 @@ class ChatApp(App[None]):
         if finish is not None:
             finish(False)
         if self._choice is not None:
-            self._choice[2](None)
+            self._choice[3](None)
             self._choice = None
         # Le tour en cours ne doit pas continuer (outils, commandes) une fois l'interface fermée.
         self._session.cancel()

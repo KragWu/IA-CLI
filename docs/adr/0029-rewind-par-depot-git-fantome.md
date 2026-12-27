@@ -14,6 +14,7 @@ L'issue #4 demande de revenir au tour N : messages, fichiers, ou les deux, avec 
 - Les captures vont dans un **dépôt Git fantôme** (`checkpoints/<aléa>/repo` à côté de `config.toml`), avec le projet comme `--work-tree`. Aucun dépôt n'est requis dans le projet. `info/attributes` désactive toute conversion : les octets sont conservés.
 - Une capture est prise à la première écriture ou commande **acceptée** d'un tour, et une autre à la fin du tour : un tour en lecture seule ne coûte rien, et un tour annulé ou en erreur reste restaurable.
 - Seuls les fichiers modifiés pendant les tours annulés sont restaurés. Un contenu changé entre deux tours ou depuis le dernier est un **conflit**, laissé tel quel (`domain/rewind.plan_restore`).
+- Sans numéro, une liste fait choisir la demande à partir de laquelle annuler, puis le mode si des fichiers ont changé.
 - Toute restauration est confirmée avec son diff, y compris en mode Auto ; l'état est relu après la confirmation.
 - Les captures ne survivent pas à la session : supprimées en fin de chat, à `/clear` et à `/resume`. Un fichier verrouillé distingue une session en cours ; les dossiers non verrouillés sont purgés au lancement du chat.
 

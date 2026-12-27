@@ -29,6 +29,9 @@ from iacli.domain.model_profiles import (
     writes_python_tool_calls,
 )
 from iacli.domain.rewind import (
+    MODE_CHOICE_TITLE,
+    REWIND_MODE_LABELS,
+    TURN_CHOICE_TITLE,
     CheckpointError,
     RestorePlan,
     RewindMode,
@@ -60,6 +63,8 @@ _CONTEXT_OVERFLOW = "longer than the context length"
 _REMOVED_OUTPUT = "[sortie retirée de l'historique : trop grande pour le contexte]"
 # Sessions proposées par `/resume` sans argument.
 _LISTED_SESSIONS = 20
+# Demandes proposées par `/rewind` sans numéro (`/rewind N` atteint les plus anciennes).
+_LISTED_TURNS = 20
 # Longueur de la demande montrée pour chaque tour par `/rewind`.
 _TURN_TEXT_LENGTH = 60
 _DIFF_UNAVAILABLE = "diff> /diff est indisponible dans ce mode."
@@ -376,37 +381,60 @@ class ChatSession:
             presenter.show_error(str(error))
             return
         starts = self._turn_starts()
-        if request.turn is None:
-            self._list_turns(starts)
+        turn, mode = request.turn, request.mode
+        if turn is None:
+            turn = self._choose_turn(starts)
+            if turn is None:
+                return
+            if mode is None:
+                mode = self._choose_rewind_mode(turn)
+                if mode is None:
+                    return
+        mode = mode or RewindMode.CHAT
+        if mode is not RewindMode.CHAT and not self._restore_files(turn):
             return
-        messages = request.mode is not RewindMode.FILES
-        files = request.mode is not RewindMode.CHAT
-        if files and not self._restore_files(request.turn):
+        if mode is RewindMode.FILES:
             return
-        if not messages:
-            return
-        if request.turn >= len(starts):
+        if turn >= len(starts):
             presenter.show_notice(
                 f"rewind> aucun message à retirer : la conversation compte "
                 f"{len(starts)} tour(s)"
             )
             return
-        self._truncate_history(starts[request.turn])
+        self._truncate_history(starts[turn])
         presenter.show_notice(
-            f"rewind> {len(starts) - request.turn} tour(s) retiré(s), "
-            f"{request.turn} conservé(s)"
+            f"rewind> {len(starts) - turn} tour(s) retiré(s), {turn} conservé(s)"
         )
 
-    def _list_turns(self, starts: list[int]) -> None:
+    def _choose_turn(self, starts: list[int]) -> int | None:
+        """Tour à conserver d'après la demande choisie, la plus récente d'abord."""
         if not starts:
             self._presenter.show_notice("rewind> aucun tour dans l'historique")
-            return
-        self._presenter.show_notice("Tours de la conversation (/rewind N) :")
-        for number, start in enumerate(starts, 1):
-            text = " ".join(str(self._messages[start].content).split())
+            return None
+        options = []
+        for number in range(len(starts), max(len(starts) - _LISTED_TURNS, 0), -1):
+            text = " ".join(str(self._messages[starts[number - 1]].content).split())
             if len(text) > _TURN_TEXT_LENGTH:
                 text = text[: _TURN_TEXT_LENGTH - 1] + "…"
-            self._presenter.show_notice(f"  {number}  {text}")
+            options.append((str(number), f"{number}  {text}"))
+        chosen = self._presenter.choose_option(TURN_CHOICE_TITLE, options)
+        return None if chosen is None else int(chosen) - 1
+
+    def _choose_rewind_mode(self, turn: int) -> RewindMode | None:
+        """Ne demande quoi ramener que si des fichiers peuvent l'être."""
+        journal = self._journal
+        if journal is None or not journal.has_changes(turn):
+            return RewindMode.CHAT
+        if not journal.can_restore(turn):
+            self._presenter.show_notice(
+                "rewind> pas de point de restauration : fichiers inchangés"
+            )
+            return RewindMode.CHAT
+        chosen = self._presenter.choose_option(
+            MODE_CHOICE_TITLE,
+            [(mode.value, label) for mode, label in REWIND_MODE_LABELS.items()],
+        )
+        return None if chosen is None else RewindMode(chosen)
 
     def _restore_files(self, turn: int) -> bool:
         """Ramène les fichiers à la fin du tour `turn` ; False si `/rewind` doit s'arrêter

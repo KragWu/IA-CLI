@@ -106,7 +106,12 @@ supprimées), pratique pour repérer les fichiers à regarder avant un gros diff
 
 ### Revenir en arrière (`/rewind`)
 
-`/rewind` liste les tours de la conversation, numérotés d'après vos demandes. `/rewind N` garde les tours 1 à N et retire
+`/rewind` ouvre la liste de vos demandes, la plus récente d'abord (↑ ↓ Entrée, Échap annule) : la demande choisie et les
+suivantes sont annulées. Si des fichiers ont changé depuis, une seconde liste demande quoi ramener en arrière : les
+messages (par défaut), les messages et les fichiers, ou les fichiers. `/rewind --mode full` (ou `files`) saute cette
+seconde question. La liste propose les 20 dernières demandes ; sans terminal interactif, elle est affichée en texte.
+
+`/rewind N` fait la même chose sans liste : il garde les tours 1 à N et retire
 les suivants de l'historique envoyé au modèle (`/rewind 0` retire tout) : utile pour écarter un échange raté sans tout
 effacer avec `/clear`. La session enregistrée, si l'enregistrement est activé, est raccourcie de la même façon
 (supprimée avec `/rewind 0`).

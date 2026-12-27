@@ -76,10 +76,14 @@ class CliChatPresenter:
         colors: bool = False,
         choose_session_fn: Callable[[Sequence[SessionSummary]], str | None]
         | None = None,
+        choose_option_fn: (
+            Callable[[str, Sequence[tuple[str, str]]], str | None] | None
+        ) = None,
         pager: Callable[[str], None] | None = None,
         page_height: Callable[[], int] = lambda: shutil.get_terminal_size().lines,
     ) -> None:
         self._choose_session = choose_session_fn
+        self._choose_option = choose_option_fn
         self._pager = pager
         self._page_height = page_height
         self._write = write_fn
@@ -150,6 +154,16 @@ class CliChatPresenter:
             return self._choose_session(summaries)
         for line in session_list_lines(summaries):
             self.show_notice(line)
+        return None
+
+    def choose_option(
+        self, title: str, options: Sequence[tuple[str, str]]
+    ) -> str | None:
+        if self._choose_option is not None:
+            return self._choose_option(title, options)
+        self.show_notice(f"{title} Utilisez /rewind N, avec N le numéro moins 1.")
+        for _, label in options:
+            self.show_notice(f"  {label}")
         return None
 
     def show_user_message(self, text: str) -> None:

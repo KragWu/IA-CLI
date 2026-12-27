@@ -177,6 +177,14 @@ class HeadlessPresenter:
             self.show_notice(line)
         return None
 
+    def choose_option(
+        self, title: str, options: Sequence[tuple[str, str]]
+    ) -> str | None:
+        self.show_notice(title)
+        for _, label in options:
+            self.show_notice(f"  {label}")
+        return None
+
     def show_user_message(self, text: str) -> None:
         self._error(f"[iacli] vous> {safe(text)}")
 

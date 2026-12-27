@@ -476,6 +476,7 @@ def create_chat_presenter(history_path: Path | None) -> CliChatPresenter:
 
     Redirigé (tube, fichier, tests), il garde `input` et un affichage en texte brut."""
     from iacli.adapters.terminal_input import (
+        create_option_chooser,
         create_prompt_input,
         create_session_chooser,
     )
@@ -495,15 +496,16 @@ def create_chat_presenter(history_path: Path | None) -> CliChatPresenter:
         presenter.cycle_mode()
 
     prompt_fn = None
-    chooser = None
+    chooser = option_chooser = None
     if ansi_output and sys.stdin.isatty():
         try:
             prompt_fn = create_prompt_input(COMMANDS, history_path, status, cycle_mode)
             chooser = create_session_chooser()
+            option_chooser = create_option_chooser()
         except Exception:
             # Console sans tampon d'écran utilisable (certains émulateurs) : saisie simple.
             prompt_fn = None
-            chooser = None
+            chooser = option_chooser = None
     presenter = CliChatPresenter(
         prompt_fn=prompt_fn,
         render_markdown=(
@@ -512,6 +514,7 @@ def create_chat_presenter(history_path: Path | None) -> CliChatPresenter:
         render_diff=render_diff if ansi_output else None,
         colors=ansi_output,
         choose_session_fn=chooser,
+        choose_option_fn=option_chooser,
         pager=_diff_pager() if ansi_output and sys.stdin.isatty() else None,
     )
     return presenter

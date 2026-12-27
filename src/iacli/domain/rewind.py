@@ -19,16 +19,26 @@ class RewindMode(StrEnum):
     FULL = "full"  # les deux
 
 
+REWIND_MODE_LABELS = {
+    RewindMode.CHAT: "les messages seulement",
+    RewindMode.FULL: "les messages et les fichiers",
+    RewindMode.FILES: "les fichiers seulement",
+}
+TURN_CHOICE_TITLE = "Annuler à partir de quelle demande ? (elle et les suivantes)"
+MODE_CHOICE_TITLE = "Que ramener en arrière ?"
+
+
 class CheckpointError(Exception):
     """Point de restauration impossible ; le message est destiné à l'utilisateur."""
 
 
 @dataclass(frozen=True, slots=True)
 class RewindRequest:
-    """`turn` : dernier tour conservé (0 : aucun), None pour lister les tours."""
+    """`turn` : dernier tour conservé (0 : aucun), None pour le choisir dans la liste.
+    `mode` : None s'il n'est pas précisé."""
 
     turn: int | None
-    mode: RewindMode = RewindMode.CHAT
+    mode: RewindMode | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,11 +63,11 @@ class RestorePlan:
 def parse_rewind(argument: str) -> RewindRequest:
     """Argument de `/rewind` ; `ValueError` (avec l'usage) s'il est invalide."""
     words = argument.split()
-    if not words:
-        return RewindRequest(None)
-    mode = RewindMode.CHAT
-    if len(words) == 3 and words[0] == "--mode" and words[1] in list(RewindMode):
+    mode = None
+    if len(words) >= 2 and words[0] == "--mode" and words[1] in list(RewindMode):
         mode, words = RewindMode(words[1]), words[2:]
+    if not words:
+        return RewindRequest(None, mode)
     if len(words) != 1 or not words[0].isdecimal():
         raise ValueError(f"Argument inconnu : {argument.strip()}. {REWIND_USAGE}")
     return RewindRequest(int(words[0]), mode)
