@@ -1,8 +1,12 @@
 """Points de restauration : dépôt Git fantôme, hors du projet."""
 
+import shutil
+
 import pytest
 
 from iacli.infrastructure.git_checkpoints import GitCheckpoints
+
+pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git absent")
 
 
 @pytest.fixture
