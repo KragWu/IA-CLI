@@ -114,3 +114,16 @@ def test_the_purge_removes_orphans_but_not_a_running_session(project, tmp_path):
     assert not orphan.exists()
     assert len(list(root.iterdir())) == 1
     running.close()
+
+
+def test_the_preview_of_a_crlf_file_shows_no_carriage_return(project, checkpoints):
+    (project / "a.txt").write_bytes(b"avant\r\n")
+    before = checkpoints.capture()
+    (project / "a.txt").write_bytes(b"apres\r\n")
+    after = checkpoints.capture()
+
+    diff = checkpoints.diff(
+        after, {"a.txt": checkpoints.states(before, ["a.txt"])["a.txt"]}
+    )
+
+    assert "\r" not in diff and "+avant" in diff
