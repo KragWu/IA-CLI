@@ -29,6 +29,7 @@ from iacli.domain.terminal_style import (
     tint,
 )
 from iacli.domain.text import neutralize_control_characters as safe
+from iacli.domain.workspace_diff import limit_diff_lines
 from iacli.services.ports import ModeControl
 
 # Préfixe des réponses de l'agent ; le rendu markdown en tient compte pour sa largeur.
@@ -320,6 +321,16 @@ class CliChatPresenter:
         )
         try:
             return self._confirm("Appliquer cette modification ? [o/N] ")
+        finally:
+            self.resume_progress()
+
+    def confirm_rewind(self, summary: Sequence[str], diff: str) -> bool:
+        self.stop_progress()
+        for line in summary:
+            self._emit(safe(line))
+        self.show_diff(limit_diff_lines(diff)[0])
+        try:
+            return self._confirm("Restaurer ces fichiers ? [o/N] ")
         finally:
             self.resume_progress()
 

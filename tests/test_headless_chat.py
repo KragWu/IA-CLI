@@ -267,3 +267,9 @@ def test_what_is_accepted_is_logged_without_driving_the_terminal():
     presenter.confirm_shell_command("echo " + chr(27) + "[2J", Path("/p"))
 
     assert all(chr(27) not in line for line in err)
+
+
+def test_a_rewind_is_refused_without_a_user_to_confirm():
+    presenter = HeadlessPresenter(allow_write=True, allow_shell=True)
+
+    assert presenter.confirm_rewind(["rétabli : a.txt"], "+avant") is False

@@ -34,7 +34,7 @@ COMMANDS = (
     ),
     SlashCommand(
         "/rewind",
-        "Revient à un tour de la conversation (/rewind N)",
+        "Revient à un tour (/rewind N, /rewind --mode full N pour les fichiers aussi)",
         accepts_arguments=True,
     ),
     SlashCommand("/exit", "Termine la conversation"),

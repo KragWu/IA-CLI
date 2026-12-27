@@ -108,8 +108,31 @@ supprimées), pratique pour repérer les fichiers à regarder avant un gros diff
 
 `/rewind` liste les tours de la conversation, numérotés d'après vos demandes. `/rewind N` garde les tours 1 à N et retire
 les suivants de l'historique envoyé au modèle (`/rewind 0` retire tout) : utile pour écarter un échange raté sans tout
-effacer avec `/clear`. Les fichiers ne sont pas modifiés. La session enregistrée, si l'enregistrement est activé, est
-raccourcie de la même façon (supprimée avec `/rewind 0`).
+effacer avec `/clear`. La session enregistrée, si l'enregistrement est activé, est raccourcie de la même façon
+(supprimée avec `/rewind 0`).
+
+| Commande | Messages | Fichiers |
+|---|---|---|
+| `/rewind N` ou `/rewind --mode chat N` | retirés après le tour N | inchangés |
+| `/rewind --mode files N` | inchangés | ramenés à la fin du tour N |
+| `/rewind --mode full N` | retirés après le tour N | ramenés à la fin du tour N |
+
+Avant de toucher aux fichiers, iacli affiche la liste et le diff, puis demande confirmation, **même en mode Auto**.
+
+- Seuls les fichiers modifiés pendant les tours annulés sont concernés, y compris par une commande shell.
+- Un fichier que vous avez modifié entre-temps est signalé en **conflit** et laissé tel quel.
+- Ne sont pas restaurés : les fichiers ignorés par `.gitignore`, les dossiers de dépendances et de cache
+  (`node_modules`, `.venv`, `venv`, `__pycache__`…), les dépôts Git imbriqués, les liens symboliques, et les effets
+  d'une commande hors du projet (base de données, réseau) ou sur l'historique Git (commits, branches).
+- La commande `git` suffit : le projet n'a pas besoin d'être un dépôt Git, et son index, ses réserves et son historique
+  ne sont jamais modifiés.
+- Après `/clear` ou `/resume`, les tours antérieurs n'ont plus de point de restauration : seul `--mode chat` reste
+  possible pour y revenir.
+
+**Copies sur le disque.** À la première écriture ou commande acceptée, les fichiers non ignorés du projet, secrets
+éventuels compris, sont copiés dans `checkpoints/`, à côté de `config.toml`. Ces copies sont supprimées à la fin du
+chat, à `/clear` et à `/resume`. Si le processus est arrêté brutalement (fenêtre fermée, coupure), elles restent jusqu'au
+prochain lancement du chat.
 
 ### Quitter
 

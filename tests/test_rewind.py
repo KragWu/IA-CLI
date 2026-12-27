@@ -1,11 +1,13 @@
 """`/rewind` : retour à un tour donné de la conversation."""
 
 import pytest
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage
 
 from iacli.adapters.cli_chat import CliChatPresenter
 from iacli.domain.commands import COMMANDS
-from iacli.domain.rewind import parse_rewind
+from iacli.domain.execution_mode import ExecutionMode
+from iacli.domain.rewind import CheckpointError, parse_rewind
+from iacli.infrastructure.git_checkpoints import GitCheckpoints
 from iacli.infrastructure.session_store import FileSessionStore
 from iacli.infrastructure.workspace_tools import create_workspace_tools
 from iacli.services.chat import ChatSession
@@ -103,3 +105,167 @@ def test_rewinding_everything_removes_the_saved_session(tmp_path):
     session.handle("/rewind 0")
 
     assert store.summaries() == []
+
+
+# --- Fichiers -------------------------------------------------------------------
+
+
+def _write(path, content):
+    call = {"name": "write_file", "args": {"path": path, "content": content}, "id": "1"}
+    return [AIMessage(content="", tool_calls=[call]), AIMessage(content="Fait.")]
+
+
+@pytest.fixture
+def project(tmp_path):
+    folder = tmp_path / "projet"
+    folder.mkdir()
+    return folder
+
+
+def _files_session(tmp_path, project, responses, answers=("o",) * 20, **options):
+    replies = iter(answers)
+    output = []
+    checkpoints = GitCheckpoints(project, tmp_path / "checkpoints")
+    model = FakeChatModel(responses)
+    session = ChatSession(
+        model,
+        project,
+        "",
+        "fake-model",
+        presenter=CliChatPresenter(
+            input_fn=lambda _prompt: next(replies), output_fn=output.append
+        ),
+        tools_factory=create_workspace_tools,
+        workspace_checkpoints=checkpoints,
+        **options,
+    )
+    return session, model, output
+
+
+def _four_turns():
+    """Fichier modifié aux tours 2, 3 et 4."""
+    return [
+        AIMessage(content="Bonjour."),
+        *_write("a.txt", "tour 2"),
+        *_write("a.txt", "tour 3"),
+        *_write("b.txt", "tour 4"),
+        AIMessage(content="Suite."),
+    ]
+
+
+def _play(session):
+    for request in ("un", "deux", "trois", "quatre"):
+        session.handle(request)
+
+
+def test_rewind_full_restores_messages_and_files(tmp_path, project):
+    session, model, _ = _files_session(tmp_path, project, _four_turns())
+    _play(session)
+
+    session.handle("/rewind --mode full 2")
+    session.handle("cinq")
+
+    assert (project / "a.txt").read_text() == "tour 2"
+    assert not (project / "b.txt").exists()
+    assert _requests(model) == ["un", "deux", "cinq"]
+
+
+def test_rewind_files_keeps_the_messages(tmp_path, project):
+    session, model, _ = _files_session(tmp_path, project, _four_turns())
+    _play(session)
+
+    session.handle("/rewind --mode files 1")
+    session.handle("cinq")
+
+    assert not (project / "a.txt").exists()
+    assert len(_requests(model)) == 5
+
+
+def test_a_refused_restoration_changes_nothing(tmp_path, project):
+    session, model, _ = _files_session(
+        tmp_path, project, _four_turns(), answers=("o", "o", "o", "n")
+    )
+    _play(session)
+
+    session.handle("/rewind --mode full 2")
+    session.handle("cinq")
+
+    assert (project / "a.txt").read_text() == "tour 3"
+    assert len(_requests(model)) == 5
+
+
+def test_a_file_edited_by_the_user_is_left_alone(tmp_path, project):
+    session, _, output = _files_session(tmp_path, project, _four_turns())
+    _play(session)
+    (project / "a.txt").write_text("à la main", encoding="utf-8")
+
+    session.handle("/rewind --mode full 2")
+
+    assert (project / "a.txt").read_text(encoding="utf-8") == "à la main"
+    assert not (project / "b.txt").exists()
+    assert any("conflit" in line and "a.txt" in line for line in output)
+
+
+def test_files_can_still_be_restored_after_a_rewind_of_the_messages(tmp_path, project):
+    session, _, _ = _files_session(tmp_path, project, _four_turns())
+    _play(session)
+
+    session.handle("/rewind 2")
+    session.handle("/rewind --mode files 2")
+
+    assert (project / "a.txt").read_text() == "tour 2"
+
+
+def test_auto_mode_still_asks_before_restoring(tmp_path, project):
+    session, _, _ = _files_session(
+        tmp_path,
+        project,
+        _write("a.txt", "x"),
+        answers=("n",),
+        mode=ExecutionMode.AUTO,
+    )
+    session.handle("un")
+
+    session.handle("/rewind --mode full 0")
+
+    assert (project / "a.txt").exists()
+
+
+def test_the_turns_of_a_resumed_session_have_no_checkpoint(tmp_path, project):
+    store = FileSessionStore(tmp_path / "sessions")
+    session, _, output = _files_session(
+        tmp_path, project, _write("a.txt", "x"), session_store=store
+    )
+    session.handle("un")
+    (summary,) = store.summaries()
+    session.handle("/clear")
+    session.handle(f"/resume {summary.session_id}")
+
+    session.handle("/rewind --mode files 0")
+
+    assert (project / "a.txt").exists()
+    assert any("--mode chat" in line for line in output)
+
+
+def test_without_checkpoints_only_the_messages_can_be_rewound(tmp_path):
+    session, _, output = _session(tmp_path)
+    session.handle("un")
+
+    session.handle("/rewind --mode full 0")
+
+    assert any("indisponible" in line for line in output)
+
+
+def test_a_failed_checkpoint_is_reported_and_blocks_the_restoration(tmp_path, project):
+    session, _, output = _files_session(tmp_path, project, _write("a.txt", "x"))
+
+    def fail():
+        raise CheckpointError("disque plein")
+
+    session._journal._checkpoints.capture = fail
+    session.handle("un")
+    session.handle("/rewind --mode files 0")
+
+    assert (project / "a.txt").exists()
+    assert any("disque plein" in line for line in output)
+    assert any("--mode chat" in line for line in output)
