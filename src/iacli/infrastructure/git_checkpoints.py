@@ -102,7 +102,9 @@ class GitCheckpoints:
                     )
             target = self._text(["write-tree"], index=index).strip()
         arguments = ["diff", "--no-color", "--no-ext-diff", "--no-textconv"]
-        return self._text([*arguments, tree, target]).rstrip("\n")
+        # Affichage seul : le retour chariot des lignes CRLF apparaîtrait en `\x0d`.
+        diff = self._text([*arguments, tree, target])
+        return diff.replace("\r\n", "\n").rstrip("\n")
 
     def restore(self, targets: Mapping[str, str | None]) -> list[str]:
         """Rétablit chaque fichier et renvoie ceux qui n'ont pas pu l'être."""
