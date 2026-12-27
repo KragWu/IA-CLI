@@ -1,5 +1,7 @@
 """`/rewind` : retour à un tour donné de la conversation."""
 
+import shutil
+
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage
 
@@ -123,6 +125,8 @@ def project(tmp_path):
 
 
 def _files_session(tmp_path, project, responses, answers=("o",) * 20, **options):
+    if shutil.which("git") is None:
+        pytest.skip("git absent")
     replies = iter(answers)
     output = []
     checkpoints = GitCheckpoints(project, tmp_path / "checkpoints")
