@@ -34,6 +34,7 @@ def test_registry_lists_the_available_commands():
         "/mode",
         "/resume",
         "/diff",
+        "/rewind",
         "/exit",
         "/quit",
     ]

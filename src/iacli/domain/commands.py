@@ -32,6 +32,11 @@ COMMANDS = (
         "Affiche les modifications du projet depuis le début de la session (/diff --stat)",
         accepts_arguments=True,
     ),
+    SlashCommand(
+        "/rewind",
+        "Revient à un tour de la conversation (/rewind N)",
+        accepts_arguments=True,
+    ),
     SlashCommand("/exit", "Termine la conversation"),
     SlashCommand("/quit", "Termine la conversation (comme /exit)"),
 )
