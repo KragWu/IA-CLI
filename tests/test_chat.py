@@ -998,6 +998,24 @@ def test_progress_animation_displays_elapsed_time():
     assert " ms)..." in stream.getvalue() or " s)..." in stream.getvalue()
 
 
+@pytest.mark.parametrize("answer", ["o", "n"])
+def test_a_rewind_confirmation_leaves_no_spinner_running(answer):
+    # `/rewind` s'exécute hors de tout tour : rien n'arrêterait une animation relancée ici.
+    stream = TtyStringIO()
+    presenter = CliChatPresenter(
+        input_fn=lambda _prompt: answer,
+        output_fn=lambda _line: None,
+        progress_stream=stream,
+    )
+
+    presenter.confirm_rewind(["rétabli : a.txt"], "")
+    time.sleep(0.25)
+    written = stream.getvalue()
+    presenter.stop_progress()
+
+    assert written == ""
+
+
 def test_output_clears_spinner_line_before_printing_while_progress_is_running():
     stream = TtyStringIO()
     presenter = CliChatPresenter(

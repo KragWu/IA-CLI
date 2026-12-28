@@ -339,14 +339,11 @@ class CliChatPresenter:
             self.resume_progress()
 
     def confirm_rewind(self, summary: Sequence[str], diff: str) -> bool:
-        self.stop_progress()
+        """Hors de tout tour (`/rewind`) : aucune animation à suspendre ni à relancer."""
         for line in summary:
             self._emit(safe(line))
         self.show_diff(limit_diff_lines(diff)[0])
-        try:
-            return self._confirm("Restaurer ces fichiers ? [o/N] ")
-        finally:
-            self.resume_progress()
+        return self._confirm("Restaurer ces fichiers ? [o/N] ")
 
     def confirm_shell_command(self, command: str, workspace: Path) -> bool:
         """Suspend l'animation, montre la commande et demande confirmation (refus par défaut)."""
