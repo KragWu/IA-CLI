@@ -142,6 +142,12 @@ prochain lancement du chat.
 ### Quitter
 
 - `/exit` ou `/quit` (insensible à la casse) ferme la conversation.
+- `/usage` affiche les tokens d’entrée et de sortie cumulés depuis le début de la session ou sa reprise.
+  Chaque réponse terminée d’Ollama compte une fois, y compris les appels intermédiaires aux outils.
+  Le tableau précise combien de réponses fournissent les deux compteurs. Le débit de génération divise
+  les tokens de sortie par la durée totale de génération de ces réponses. Il reste indisponible si une durée
+  manque ou vaut zéro. `/clear` et la reprise d’une session remettent les compteurs à zéro. Revenir en arrière
+  avec `/rewind` ne retire pas le travail déjà effectué. La commande ne contacte pas le modèle.
 - `/help` liste les commandes ; `/clear` efface l'historique (les instructions sont conservées) ; `/context` rappelle
   l'occupation du contexte au dernier tour mesuré ; `/mode` affiche ou change le [mode d'exécution](#modes-dexécution) (après un tour réussi sans mesure d'Ollama, la barre d'état et `/context`
   l'oublient plutôt que d'afficher un chiffre périmé ; un tour annulé par `Ctrl+C` ne rapporte aucune mesure). Seules `/mode`, `/resume`, `/diff` et `/rewind` acceptent un argument : une autre commande connue suivie de texte (`/clear et une question`, même sur une autre

@@ -565,3 +565,47 @@ def test_the_control_characters_of_a_diff_are_neutralized():
     presenter.show_diff("+\x1b[31mrouge")
 
     assert "\x1b" not in "\n".join(output).replace("\\x1b", "")
+
+
+@pytest.mark.parametrize("reasoning", [False, True])
+def test_usage_counts_completed_ollama_calls_without_sending_commands(
+    tmp_path, reasoning
+):
+    import json
+
+    import httpx
+    from langchain_ollama import ChatOllama
+
+    requests = []
+
+    def reply(request):
+        requests.append(request)
+        counts = [(10, 6, 1_000_000_000), (30, 4, 3_000_000_000)]
+        prompt, output, ns = counts[len(requests) - 1]
+        data = {
+            "model": "test",
+            "message": {"role": "assistant", "content": "ok"},
+            "done": True,
+            "prompt_eval_count": prompt,
+            "eval_count": output,
+            "eval_duration": ns,
+        }
+        return httpx.Response(200, text=json.dumps(data) + "\n")
+
+    model = ChatOllama(
+        model="test",
+        reasoning=reasoning,
+        client_kwargs={"transport": httpx.MockTransport(reply)},
+    )
+    session, output = _session(tmp_path, model=model)
+    for line in ["a", "b", "/usage", "/usage"]:
+        session.handle(line)
+
+    assert len(requests) == 2
+    assert output[-1] == output[-2]
+    assert "2/2" in output[-1]
+    assert output[-1].splitlines()[-1].split() == ["40", "|", "10", "|", "2,50"]
+    session.handle("/clear")
+    session.handle("/usage")
+    assert "aucune mesure" in output[-1]
+    assert len(requests) == 2

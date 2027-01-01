@@ -53,6 +53,7 @@ from iacli.services.ports import (
 from iacli.services.rewind import CheckpointJournal
 from iacli.services.session import SavedSession
 from iacli.services.tool_call_parser import is_tool_call_feedback
+from iacli.services.usage import SessionUsage
 
 # Nombre maximal d'exécutions d'outils par tour avant d'abandonner (évite les boucles).
 MAX_TOOL_ITERATIONS = 25
@@ -356,6 +357,8 @@ class ChatSession:
             self._change_mode(argument)
         elif command.name == "/diff":
             self._show_diff(argument)
+        elif command.name == "/usage":
+            presenter.show_notice(self._usage.summary())
         elif command.name == "/context":
             if self._context_limit is None or self._last_context_tokens is None:
                 presenter.show_notice("contexte> aucune mesure pour l'instant")
@@ -535,6 +538,7 @@ class ChatSession:
             )
 
     def _new_session(self) -> None:
+        self._usage = SessionUsage()
         now = datetime.now()
         self._session_id = f"{now:%Y%m%d-%H%M%S}-{secrets.token_hex(3)}"
         self._created_at = now.isoformat(timespec="seconds")
@@ -585,6 +589,7 @@ class ChatSession:
             )
             return
         self._messages = [*self._initial_messages, *saved.messages]
+        self._usage = SessionUsage()
         self._session_id = saved.session_id
         self._created_at = saved.created_at
         self._unsaved = False
@@ -626,6 +631,7 @@ class ChatSession:
             presenter,
             perf_counter(),
             self._cancel_requested,
+            self._usage,
         )
         overflow = outcome.error is not None and _CONTEXT_OVERFLOW in str(outcome.error)
         self._messages = (
@@ -771,6 +777,7 @@ def _run_turn(
     chat_presenter: ChatPresenter,
     request_started: float,
     cancel_requested: Event,
+    usage: SessionUsage,
 ) -> _TurnOutcome:
     """Exécute un tour (une demande de l'utilisateur) et en renvoie le résultat.
 
@@ -788,7 +795,7 @@ def _run_turn(
         try:
             for state in graph.stream(
                 {"messages": turn_input},
-                config={"max_concurrency": 1},
+                config={"max_concurrency": 1, "callbacks": [usage]},
                 stream_mode="values",
             ):
                 produced_state = True

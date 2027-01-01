@@ -17,6 +17,7 @@ COMMANDS = (
     SlashCommand("/help", "Affiche la liste des commandes"),
     SlashCommand("/clear", "Efface l'historique de la conversation"),
     SlashCommand("/context", "Affiche l'occupation du contexte du dernier tour"),
+    SlashCommand("/usage", "Affiche les tokens et le débit de la session"),
     SlashCommand(
         "/mode",
         "Affiche le mode d'exécution ou le change (/mode plan)",
